@@ -13,4 +13,15 @@ const posts = defineCollection({
   }),
 });
 
-export const collections = { posts };
+const daily = defineCollection({
+  loader: glob({ base: './src/content/daily', pattern: '*.md' }),
+  schema: z.object({
+    title: z.string().trim().min(1),
+    description: z.string().trim().min(1),
+    category: z.string().trim().min(1),
+    tags: z.array(z.string().trim().min(1)).default([]).transform(tags => [...new Set(tags)]),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { posts, daily };

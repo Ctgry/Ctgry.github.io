@@ -2,8 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import GitHub from '../components/GitHub.astro';
 import { postUrl, publishedPosts, summary } from '../lib/posts';
+import { issueUrl, publishedIssues } from '../lib/daily';
 
 const recent = (await publishedPosts()).slice(0, 3);
+const issues = (await publishedIssues()).slice(0, 3);
 ---
 <Layout title="个人博客" description="Ctgry 的个人博客，记录编程笔记与生活随想。" active="首页">
   <section class="intro">
@@ -25,4 +27,22 @@ const recent = (await publishedPosts()).slice(0, 3);
     ))}
     {!recent.length && <p class="empty">还没有发布随笔。</p>}
   </section>
+  <section class="recent-daily" aria-labelledby="daily">
+    <div class="section-title">
+      <h2 id="daily">科研日报</h2>
+      <a href="/daily.html">查看全部 <span aria-hidden="true">→</span></a>
+    </div>
+    {issues.map(issue => (
+      <article class="entry">
+        <h3><a href={issueUrl(issue)}>{issue.data.title}</a></h3>
+        <time datetime={issue.id}>{issue.id}</time>
+        <p>{issue.data.description}</p>
+      </article>
+    ))}
+    {!issues.length && <p class="empty">还没有发布日报。</p>}
+  </section>
 </Layout>
+
+<style>
+  .recent-daily { margin-top: 40px; }
+</style>

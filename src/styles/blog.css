@@ -93,6 +93,7 @@ footer { border-top: 1px solid var(--rule); padding: 24px 0 30px; }
 .prose :is(p, li, td) a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
 .prose :is(p, li, td) a:hover { color: var(--ink); }
 .prose img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
+.prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: .5em 0; color: var(--ink); }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; margin-top: 1em; }
 .prose :is(th, td) { border: 1px solid var(--rule); padding: .35em .8em; }
 .prose blockquote p { margin: 0; }
@@ -116,6 +117,16 @@ pre { overflow: auto; padding: 1em; }
   .entry p { font-size: 15px; }
   .entry time { font-size: 13px; }
   .archive a { gap: 18px; }
+}
+@media (max-width: 480px) {
+  nav { gap: clamp(8px, 3vw, 14px); }
+  #theme { width: 32px; }
+}
+@media (max-width: 360px) {
+  nav { gap: 8px; font-size: 13px; }
+  #theme { width: 25px; }
+  #theme::before { display: none; }
+  .brand { font-size: 23px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
