@@ -37,6 +37,68 @@ date: "2026-12-29"
 
 首页按日期和时间倒序显示最近三篇，随笔页按年份展示全部文章。修改 Markdown 后，运行中的开发服务器会重新读取内容。
 
+## 插入图片、视频、音频和附件
+
+把文件放在项目根目录的 `public/` 下。写文章时，路径从 `/` 开始，省略 `public`，使用正斜杠。文件名的大小写要与实际文件一致。
+
+| 资源 | 放置位置 | 用途 |
+| --- | --- | --- |
+| 公共图片 | `public/images/` | 头像、标志等多处共用的图片 |
+| 随笔媒体 | `public/media/文章名/` | 每篇文章自己的图片、视频和音频 |
+| 附件 | `public/files/` | PDF、压缩包等可下载文件 |
+
+例如，`my-first-blog.md` 的配图放在 `public/media/my-first-blog/`，`travel.md` 的照片放在 `public/media/travel/`。写 `walk.md` 时可以新建 `public/media/walk/`。目录中的 `.gitkeep` 只是为了让 Git 保留空目录。
+
+以下文件名都是示例。先放入自己的文件，再把对应代码复制到 Markdown 正文中。音视频标签前后各留一个空行。
+
+### 图片
+
+将照片放在 `public/media/my-first-blog/photo.jpg`，方括号里写图片内容的简短描述。
+
+```md
+![傍晚的湖面和远山](/media/my-first-blog/photo.jpg)
+```
+
+引用公共图片时，例如 `public/images/avatar.png`，可以写 `![Ctgry 的头像](/images/avatar.png)`。
+
+### 视频
+
+将视频放在 `public/media/my-first-blog/demo.mp4`。播放器显示控制按钮，宽度随正文调整。
+
+```html
+<video controls playsinline preload="metadata" style="width: 100%">
+  <source src="/media/my-first-blog/demo.mp4" type="video/mp4">
+  <a href="/media/my-first-blog/demo.mp4">下载视频</a>
+</video>
+```
+
+### 音频
+
+将音频放在 `public/media/my-first-blog/music.mp3`。
+
+```html
+<audio controls preload="metadata" style="width: 100%">
+  <source src="/media/my-first-blog/music.mp3" type="audio/mpeg">
+  <a href="/media/my-first-blog/music.mp3">下载音频</a>
+</audio>
+```
+
+### 附件
+
+将 PDF 放在 `public/files/document.pdf`。普通链接可在浏览器中打开，添加 `download` 属性可提示浏览器下载。
+
+```md
+[查看 PDF](/files/document.pdf)
+
+<a href="/files/document.pdf" download>下载 PDF</a>
+```
+
+### 预览和发布前检查
+
+运行 `npm run dev` 后，可以直接访问资源地址，例如 `http://127.0.0.1:4321/media/my-first-blog/photo.jpg`。如果返回 404，先核对路径、扩展名和大小写。
+
+**提交到仓库的 `public/` 文件会随网站一起公开，即使关联文章标记为草稿。** 私人资料和未公开的素材请放在本地的 `_drafts/` 中。
+
 ## 网站结构
 
 - 首页在 `src/pages/index.astro`，归档在 `src/pages/notes.astro`，关于我在 `src/pages/about.astro`。
@@ -57,7 +119,15 @@ git commit -m "发布新随笔"
 git push origin main
 ```
 
-图片可以放在 `public/images/`，正文用 `![说明](/images/photo.jpg)` 引用。新增图片也要一起提交。
+带媒体或附件的文章，需要在 `git commit` 前把对应资源一起加入暂存区。例如发布上面的 `my-first-blog.md` 及配套文件时，可使用以下命令，只保留实际存在且准备公开的路径。
+
+```powershell
+git add -- src/content/posts/my-first-blog.md public/media/my-first-blog/ public/files/document.pdf
+git status --short
+git commit -m "发布随笔和配套资源"
+git push origin main
+```
+
 只想保存在本机的草稿请放到根目录的 `_drafts/`，该目录已被 Git 忽略。
 
 每次推送到 `main` 都会触发 [发布 Astro 博客](https://github.com/Ctgry/Ctgry.github.io/actions/workflows/pages.yml)。工作流按锁文件安装依赖、构建并检查页面，然后将 `dist/` 发布到 [个人博客](https://ctgry.github.io/)。无需提交构建产物。仓库的 Pages 发布源应保持为 GitHub Actions。
