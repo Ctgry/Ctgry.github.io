@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import GitHub from '../components/GitHub.astro';
+import DailyTitle from '../components/DailyTitle.astro';
 import { postUrl, publishedPosts, summary } from '../lib/posts';
 import { issueUrl, publishedIssues } from '../lib/daily';
 
@@ -34,7 +35,7 @@ const issues = (await publishedIssues()).slice(0, 3);
     </div>
     {issues.map(issue => (
       <article class="entry">
-        <h3><a href={issueUrl(issue)}>{issue.data.title}</a></h3>
+        <h3><a href={issueUrl(issue)}><DailyTitle title={issue.data.title} /></a></h3>
         <time datetime={issue.id}>{issue.id}</time>
         <p>{issue.data.description}</p>
       </article>

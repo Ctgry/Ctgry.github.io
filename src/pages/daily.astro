@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import DailyTitle from '../components/DailyTitle.astro';
 import { issueUrl, publishedIssues, weekday, type Issue } from '../lib/daily';
 import { findTag } from '../lib/tags';
 
@@ -66,7 +67,7 @@ for (const issue of issues) {
           data-tags={JSON.stringify(issue.data.tags)}>
           <time datetime={issue.id}><b>{issue.id.slice(8)}</b> {weekday(issue.id)}</time>
           <div>
-            <h3>{issue.data.title}</h3>
+            <h3><DailyTitle title={issue.data.title} /></h3>
             <p>{issue.data.description}</p>
             <div class="topics">
               {issue.data.categories.map(name => <span class="category">{name}</span>)}
@@ -171,7 +172,7 @@ for (const issue of issues) {
   }
   time { text-align: center; font-size: 13px; }
   b { display: block; font: 34px/1.05 Georgia, serif; color: var(--ink); margin-bottom: 5px; }
-  h3 { font-size: 22px; line-height: 1.5; font-weight: 600; text-wrap: balance; }
+  h3 { font-size: 22px; line-height: 1.5; font-weight: 600; }
   .issue p { font-size: 15.5px; margin: 10px 0 13px; color: var(--body); }
   .topics { display: flex; flex-wrap: wrap; gap: 0 14px; }
   .topics .category { color: var(--accent); }

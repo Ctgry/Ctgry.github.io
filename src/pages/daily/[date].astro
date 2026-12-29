@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import DailyTitle from '../../components/DailyTitle.astro';
 import { issueUrl, publishedIssues, weekday, type Issue } from '../../lib/daily';
 
 export async function getStaticPaths() {
@@ -32,7 +33,7 @@ const [year, month, day] = issue.id.split('-');
         {categories.map(name => <a href={'/daily.html?category=' + encodeURIComponent(name)}>{name}</a>)}
       </div>
     </div>
-    <h1>{title}</h1>
+    <h1><DailyTitle title={title} /></h1>
     {(sections.length >= 2 || sections.some(section => section.children.length)) && (
       <details>
         <summary>文章目录</summary>
@@ -78,7 +79,10 @@ const [year, month, day] = issue.id.split('-');
   details a { display: inline-block; padding: 2px 0; }
   details a:hover { color: var(--accent); }
   .tags { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 24px; color: var(--muted); font-size: 14px; }
-  h1 { margin-top: 12px; text-wrap: balance; }
+  h1 { margin-top: 12px; }
+  @media (max-width: 400px) {
+    h1 { font-size: clamp(24px, 7vw, 28px); }
+  }
   .siblings { margin-top: 48px; justify-content: space-evenly; color: var(--muted); }
   .prose :global(strong) { color: var(--ink); }
   .prose :global(blockquote:first-child) { margin: 24px 0 38px; padding-left: 18px; }

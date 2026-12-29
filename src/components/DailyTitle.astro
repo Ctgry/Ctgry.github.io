@@ -1,0 +1,17 @@
+---
+interface Props { title: string }
+const { title } = Astro.props;
+// 优先在完整问句或主副标题之间断行，放不下的句子再自行换行。
+const phrases = title.split(/(?<=[？！：])(?=.)/u);
+---
+{phrases.map(phrase => <span>{phrase}</span>)}
+
+<style>
+  span {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -94,6 +94,13 @@ footer { border-top: 1px solid var(--rule); padding: 24px 0 30px; }
 .prose :is(p, li, td) a:hover { color: var(--ink); }
 .prose img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: .5em 0; color: var(--ink); }
+/* 仅在 KaTeX 预留的运算符断点换行，分数和上下标保持完整。 */
+.prose .katex-display > .katex {
+  font-size: clamp(1em, 5.4vw, 1.21em);
+  white-space: normal;
+  min-width: min-content;
+}
+.prose .katex-display .katex-html { text-wrap: balance; }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; margin-top: 1em; }
 .prose :is(th, td) { border: 1px solid var(--rule); padding: .35em .8em; }
 .prose blockquote p { margin: 0; }
