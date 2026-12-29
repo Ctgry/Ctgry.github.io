@@ -27,13 +27,35 @@ async function loadLibrary() {
   const [issues, posts] = await Promise.all([publishedIssues(), publishedPosts()]);
   const date = (entry: Issue | Post) => entry.collection === 'daily' ? entry.id : entry.data.date;
   const all = [...posts, ...issues].sort((a, b) => date(b).localeCompare(date(a)));
-  const counts = new Map<string, number>();
+  const tagCounts = new Map<string, number>();
+  const categoryCounts = new Map<string, number>();
   for (const issue of issues) {
-    for (const tag of issue.data.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    for (const tag of issue.data.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+    for (const name of issue.data.categories) categoryCounts.set(name, (categoryCounts.get(name) ?? 0) + 1);
   }
-  const tags = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
-  const categories = [...new Set(issues.flatMap(issue => issue.data.categories))];
-  return { all, issues, posts, tags, categories };
+  const byFrequency = (counts: Map<string, number>) =>
+    [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
+  const tags = byFrequency(tagCounts);
+  const categories = byFrequency(categoryCounts);
+  const years = new Map<string, Map<string, Article[]>>();
+  let words = 0;
+  let updated = '';
+  for (const entry of all) {
+    const item = article(entry);
+    const year = item.date.slice(0, 4);
+    const month = item.date.slice(0, 7);
+    if (!years.has(year)) years.set(year, new Map());
+    const months = years.get(year)!;
+    if (!months.has(month)) months.set(month, []);
+    months.get(month)!.push(item);
+    if (item.date > updated) updated = item.date;
+    if (entry.data.updated && entry.data.updated > updated) updated = entry.data.updated;
+    // 使用渲染后的正文，去掉链接地址与 KaTeX 重复的无障碍文本。
+    const text = (entry.rendered?.html ?? '').replace(/<!--[\s\S]*?-->|<math\b[\s\S]*?<\/math>/gi, '')
+      .replace(/<[^>]*>|&(?:#\w+|\w+);/g, ' ').replace(/https?:\/\/\S+/gi, ' ');
+    words += text.match(/\p{Script=Han}|[\p{Script=Latin}\p{N}]+/gu)?.length ?? 0;
+  }
+  return { all, issues, posts, tags, categories, tagCounts, categoryCounts, years, words, updated };
 }
 
 export function filterUrl(field: 'category' | 'tag', name: string) {

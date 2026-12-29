@@ -6,6 +6,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 import Sidebar from '../components/Sidebar.astro';
 import Search from '../components/Search.astro';
 import Icon from '../components/Icon.astro';
+import { isDemo } from '../lib/preview';
 
 interface Props {
   title: string;
@@ -15,6 +16,7 @@ interface Props {
 const { title, description, active } = Astro.props;
 const links = [
   { label: '首页', href: '/' },
+  { label: '归档', href: '/archive.html' },
   { label: '随笔', href: '/notes.html' },
   { label: '科研日报', href: '/daily.html' },
   { label: '关于我', href: '/about.html' },
@@ -28,11 +30,11 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="alternate" type="application/rss+xml" title="Ctgry" href="/rss.xml" />
-    <title>{title} · Ctgry</title>
+    <title>{isDemo ? '【样稿】' : ''}{title} · Ctgry</title>
     <script is:inline>
       let theme;
       try { theme = localStorage.getItem('ctgry-theme'); } catch {}
-      document.documentElement.dataset.theme = theme ||
+      document.documentElement.dataset.theme = theme === 'dark' || theme === 'light' ? theme :
         (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     </script>
   </head>
@@ -53,13 +55,13 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
     </header>
     <div class="columns">
       <main id="main"><slot /></main>
-      <Sidebar daily={active === '科研日报'} reading={current === 'location'}>
+      <Sidebar active={active} reading={current === 'location'}>
         <slot name="sidebar" />
       </Sidebar>
     </div>
     <footer>
-      <div><a href="/archive.html">文章归档</a> · <a href="/archive.html#tags">标签索引</a> · <a href="/rss.xml">RSS</a></div>
-      <div>© {new Date().getFullYear()} Ctgry · <a href="https://astro.build/">Built with Astro</a></div>
+      <div>© {new Date().getFullYear()} Ctgry</div>
+      <div>Built with <a href="https://astro.build/" target="_blank" rel="noopener">Astro</a></div>
     </footer>
     <a href="#top" id="to-top" class="card float-button" aria-label="回到顶部" hidden><Icon name="up" /></a>
     <script>
@@ -84,9 +86,32 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
         }
       });
       const top = document.getElementById('to-top')!;
-      const update = () => { top.hidden = scrollY < innerHeight * .75; };
+      const bar = document.querySelector<HTMLElement>('.topbar')!;
+      let last = scrollY;
+      const update = () => {
+        top.hidden = scrollY < innerHeight * .75;
+        if (scrollY > 100 && Math.abs(scrollY - last) < 10) return;
+        bar.classList.toggle('away', scrollY > 100 && scrollY > last);
+        last = Math.max(0, scrollY);
+      };
       window.addEventListener('scroll', update, { passive: true });
       update();
+
+      const active = nav.querySelector('a[aria-current]');
+      const mark = (link: Element | null) => {
+        if (!(link instanceof HTMLElement) || !link.offsetWidth) return;
+        nav.style.setProperty('--left', link.offsetLeft + link.offsetWidth * .2 + 'px');
+        nav.style.setProperty('--width', link.offsetWidth * .6 + 'px');
+        nav.classList.add('marked');
+      };
+      const reset = () => mark(nav.querySelector('a:focus-visible') ?? active);
+      nav.querySelectorAll('a').forEach(a => {
+        a.onpointerenter = a.onfocus = () => mark(a);
+      });
+      nav.onpointerleave = reset;
+      nav.onfocusout = () => requestAnimationFrame(reset);
+      new ResizeObserver(reset).observe(nav);
+      reset();
     </script>
   </body>
 </html>

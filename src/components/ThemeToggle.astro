@@ -1,52 +1,64 @@
 ---
 import Icon from './Icon.astro';
 ---
-<div class="theme-picker">
-  <button type="button" class="icon-button" id="theme" aria-label="选择主题" aria-expanded="false" aria-controls="themes">
-    <Icon name="sun" size={23}/><Icon name="moon" size={23}/>
-  </button>
-  <div id="themes" class="card" hidden>
-    <button data-mode="light">浅色</button>
-    <button data-mode="dark">深色</button>
-    <button data-mode="auto">跟随系统</button>
-  </div>
-</div>
+<button type="button" class="icon-button theme-picker" id="theme" aria-label="切换主题">
+  <Icon name="sun" size={23}/><Icon name="moon" size={23}/>
+</button>
 <script>
-  const trigger = document.querySelector<HTMLButtonElement>('#theme')!;
-  const panel = document.getElementById('themes')!;
-  const options = panel.querySelectorAll<HTMLButtonElement>('button');
+  const trigger = document.getElementById('theme')!;
+  const root = document.documentElement;
   const media = matchMedia('(prefers-color-scheme: dark)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const key = 'ctgry-theme';
-  function update(mode?: string) {
-    if (!mode) {
-      try { mode = localStorage.getItem(key) ?? 'auto'; } catch { mode = 'auto'; }
+
+  function apply(theme: string) {
+    root.dataset.theme = theme;
+    trigger.title = theme === 'dark' ? '切换至浅色模式' : '切换至深色模式';
+    trigger.setAttribute('aria-label', trigger.title);
+  }
+  function sync() {
+    let saved;
+    try { saved = localStorage.getItem(key); } catch {}
+    apply(saved === 'dark' || saved === 'light' ? saved : media.matches ? 'dark' : 'light');
+  }
+  trigger.onclick = () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(key, next); } catch {}
+    if (reduced.matches || !document.startViewTransition) {
+      if (!reduced.matches) root.classList.add('theme-fade');
+      apply(next);
+      window.setTimeout(() => root.classList.remove('theme-fade'), 300);
+      return;
     }
-    document.documentElement.dataset.theme = mode === 'auto' ? (media.matches ? 'dark' : 'light') : mode;
-    options.forEach(el => el.setAttribute('aria-pressed', String(mode === el.dataset.mode)));
-  }
-  function toggle(open: boolean) {
-    panel.hidden = !open;
-    trigger.setAttribute('aria-expanded', String(open));
-  }
-  trigger.onclick = () => toggle(panel.hidden);
-  options.forEach(el => el.onclick = () => {
-    const mode = el.dataset.mode!;
-    try {
-      if (mode === 'auto') localStorage.removeItem(key);
-      else localStorage.setItem(key, mode);
-    } catch {}
-    update(mode);
-    toggle(false);
-    trigger.focus();
-  });
-  for (const type of ['click', 'focusin']) document.addEventListener(type, event => {
-    if (!(event.target as Element).closest('.theme-picker')) toggle(false);
-  });
-  document.addEventListener('keydown', event => {
-    if (!panel.hidden && event.key === 'Escape') { toggle(false); trigger.focus(); }
-  });
-  media.addEventListener('change', () => update());
-  window.addEventListener('pageshow', () => update());
-  window.addEventListener('storage', () => update());
-  update();
+    const box = trigger.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty('--theme-center', x + 'px ' + y + 'px');
+    root.style.setProperty('--theme-radius', Math.ceil(radius) + 'px');
+    document.startViewTransition(() => apply(next));
+  };
+  media.addEventListener('change', sync);
+  window.addEventListener('pageshow', sync);
+  window.addEventListener('storage', sync);
+  sync();
 </script>
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) {
+    :root:active-view-transition * { transition: none !important; }
+    ::view-transition-old(root), ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-new(root) { animation: reveal-theme .48s cubic-bezier(.45, 0, .22, 1) both; }
+    @keyframes reveal-theme {
+      from { clip-path: circle(0 at var(--theme-center)); }
+      to { clip-path: circle(var(--theme-radius) at var(--theme-center)); }
+    }
+    #theme .icon { animation: turn-icon .32s ease-out; }
+    @keyframes turn-icon { from { transform: rotate(-65deg) scale(.75); } }
+    .theme-fade :is(body, .card, .topbar), .theme-fade .topbar::before {
+      transition: color .25s, background-color .25s, border-color .25s;
+    }
+  }
+</style>

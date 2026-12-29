@@ -1,0 +1,49 @@
+---
+import Icon from './Icon.astro';
+import { article, type library } from '../lib/library';
+interface Props { data: Awaited<ReturnType<typeof library>> }
+const { all, posts, issues } = Astro.props.data;
+const lists = [all, posts, issues].map(items => items.slice(0, 5).map(article));
+---
+<details class="card panel fold" id="recent" open>
+  <summary><h2><Icon name="clock"/>最近文章<Icon name="chevron" size={16}/></h2></summary>
+  <div class="switches" role="group" aria-label="最近文章类型" hidden>
+    {['全部','随笔','日报'].map((label, i) => <button aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
+  </div>
+  {lists.map((items, i) => (
+    <div class="recent-list" hidden={i !== 0}>
+      {items.map(item => (
+        <a href={item.href}>
+          <span>{i === 0 && <b class:list={['kind', {note: !item.daily}]}>{item.daily ? '日报' : '随笔'}</b>}{item.title}</span>
+          <time datetime={item.date}>{item.date}</time>
+        </a>
+      ))}
+      {!items.length && <p class="empty">暂无文章</p>}
+    </div>
+  ))}
+</details>
+<script>
+  const switches = document.querySelector<HTMLElement>('#recent .switches');
+  if (switches) {
+    switches.hidden = false;
+    const buttons = switches.querySelectorAll('button');
+    const lists = document.querySelectorAll<HTMLElement>('.recent-list');
+    buttons.forEach((button, i) => button.onclick = () => {
+      buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+      lists.forEach((list, j) => list.hidden = i !== j);
+    });
+  }
+</script>
+<style>
+  .switches { display: flex; font-size: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
+  button { flex: 1; padding: 5px; border-bottom: 2px solid transparent; }
+  button[aria-pressed=true] { color: var(--accent); border-color: currentColor; font-weight: 600; }
+  .recent-list { animation: fade-in .2s; }
+  @keyframes fade-in { from { opacity: .4; } }
+  a { display: block; padding: 10px 0; }
+  a + a { border-top: 1px solid var(--rule); }
+  a:last-child { padding-bottom: 0; }
+  span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+  b { margin-right: 7px; vertical-align: 1px; }
+  time { margin-top: 3px; font-size: 13px; }
+</style>

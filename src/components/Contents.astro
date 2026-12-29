@@ -39,9 +39,14 @@ const items = Astro.props.headings.filter(h => h.depth === 2 || h.depth === 3);
     mobile.addEventListener('change', mount);
     function reveal(link: HTMLElement) {
       const nav = link.parentElement!;
+      nav.style.setProperty('--marker-y', link.offsetTop + 'px');
+      nav.style.setProperty('--marker-height', link.offsetHeight + 'px');
       const { top, bottom } = link.getBoundingClientRect();
       const box = nav.getBoundingClientRect();
-      if (top < box.top || bottom > box.bottom) nav.scrollTop += top - box.top - nav.clientHeight / 3;
+      if (top < box.top || bottom > box.bottom) {
+        nav.scrollBy({ top: top - box.top - nav.clientHeight / 3,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      }
     }
     let current = -1;
     function highlight() {
@@ -53,7 +58,7 @@ const items = Astro.props.headings.filter(h => h.depth === 2 || h.depth === 3);
       if (next === current) return;
       links[current]?.removeAttribute('aria-current');
       links[next].setAttribute('aria-current', 'location');
-      if (!mobile.matches) reveal(links[next]);
+      if (!mobile.matches || sheet.open) reveal(links[next]);
       current = next;
     }
     opener.onclick = () => {
@@ -65,19 +70,30 @@ const items = Astro.props.headings.filter(h => h.depth === 2 || h.depth === 3);
       if ((e.target as Element).closest('a, button')) sheet.close();
     };
     window.addEventListener('scroll', highlight, { passive: true });
-    window.addEventListener('resize', highlight);
+    window.addEventListener('resize', () => {
+      highlight();
+      if (!mobile.matches || sheet.open) reveal(links[current]);
+    });
     highlight();
   }
 </script>
 <style>
-  .contents { position: sticky; top: 20px; }
-  nav { overflow: auto; max-height: calc(100dvh - 132px); border-left: 2px solid var(--rule); }
-  nav a { display: block; padding: 6px 10px; line-height: 1.55; font-size: 15px; overflow-wrap: anywhere; border-radius: 0 8px 8px 0; }
+  nav { position: relative; overflow: auto; max-height: calc(100dvh - 194px); border-left: 2px solid var(--rule); }
+  nav::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 3px; background: var(--accent); border-radius: 2px;
+    height: var(--marker-height); transform: translateY(var(--marker-y)); transition: transform .23s, height .23s;
+  }
+  nav a { display: block; padding: 6px 10px; line-height: 1.55; font-size: 15px; overflow-wrap: anywhere; border-radius: 0 8px 8px 0; transition: color .2s, background-color .2s; }
   nav .sub { padding-left: 24px; color: var(--muted); font-size: 14px; }
-  nav a[aria-current] { background: var(--soft); color: var(--accent); box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+  nav a[aria-current] { background: var(--soft); color: var(--accent); font-weight: 600; }
   nav a:focus-visible { outline-offset: -2px; }
   #toc-button, #contents button { display: none; }
-  #sheet { background: transparent; margin: auto auto 0; padding: 0; border: none; width: min(100%, 580px); max-width: 100%; }
+  #sheet {
+    background: transparent; margin: auto auto 0; padding: 0; border: none; width: min(100%, 580px); max-width: 100%;
+    transform: translateY(100%); transition: transform .22s ease, display .22s allow-discrete, overlay .22s allow-discrete;
+  }
+  #sheet[open] { transform: translateY(0); }
+  @starting-style { #sheet[open] { transform: translateY(100%); } }
   @media (max-width: 860px) {
     #toc-button, #sheet #contents button { display: grid; margin-left: auto; }
     #toc-button { bottom: calc(76px + env(safe-area-inset-bottom)); }

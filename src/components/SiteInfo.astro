@@ -1,0 +1,36 @@
+---
+import Icon from './Icon.astro';
+interface Props { count: number; words: number; updated: string }
+const { count, words, updated } = Astro.props;
+const launch = '2026-12-29';
+---
+<section class="card panel">
+  <h2><Icon name="info"/>网站信息</h2>
+  <dl>
+    <dt><Icon name="note" size={16}/>文章总数</dt><dd>{count} 篇</dd>
+    <dt><Icon name="text" size={16}/>全站字数</dt><dd>{words.toLocaleString('zh-CN')} 字</dd>
+    <dt><Icon name="clock" size={16}/>建站天数</dt><dd id="site-days" data-launch={launch}>—</dd>
+    <dt><Icon name="user" size={16}/>访客数</dt><dd id="busuanzi_value_site_uv">—</dd>
+    <dt><Icon name="eye" size={16}/>访问量</dt><dd id="busuanzi_value_site_pv">—</dd>
+    <dt><Icon name="update" size={16}/>最后更新</dt><dd>{updated || '—'}</dd>
+  </dl>
+</section>
+<script>
+  const days = document.getElementById('site-days')!;
+  const start = Date.parse(days.dataset.launch + 'T00:00:00+08:00');
+  days.textContent = Math.max(0, Math.floor((Date.now() - start) / 86400000) + 1) + ' 天';
+
+  // 统计接口使用来源网址区分文章，带用户输入的搜索链接不发送。
+  if (import.meta.env.PROD && location.origin === 'https://ctgry.github.io' &&
+      !new URLSearchParams(location.search).has('q')) {
+    const script = document.createElement('script');
+    script.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
+    script.async = true;
+    document.head.append(script);
+  }
+</script>
+<style>
+  dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 14px; margin: 14px 0 0; }
+  dt { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+</style>

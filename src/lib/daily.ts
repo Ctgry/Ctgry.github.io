@@ -1,12 +1,17 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { z } from 'astro/zod';
 import { createTagNormalizer } from './tags';
+import { isDemo, withSamples } from './preview';
 
 export type Issue = CollectionEntry<'daily'>;
 
 // 每天一篇，以 YYYY-MM-DD.md 的文件名同时决定日期与链接。
 export async function publishedIssues() {
-  const issues = await getCollection('daily', ({ data }) => !data.draft);
+  const samples = isDemo ? await getCollection('sampleDaily') : [];
+  const issues = withSamples(
+    await getCollection('daily'),
+    samples.map((item): Issue => ({ ...item, collection: 'daily' })),
+  );
   const normalizeTags = createTagNormalizer();
   // 先读旧文，让未收录的新词沿用第一次出现时的拼写。
   return issues.sort((a, b) => a.id.localeCompare(b.id)).map(issue => {

@@ -12,6 +12,17 @@ npm run dev
 
 浏览器打开终端显示的地址，通常为 <http://127.0.0.1:4321/>。保持终端运行，按 Ctrl+C 停止。
 
+### 同时预览多篇样稿
+
+在另一个终端从项目根目录运行 `npm run dev:demo`，打开 <http://127.0.0.1:4322/>。样稿标签页标题带有「样稿」标记。两个服务共用 `src/` 和 `public/`，修改布局、样式和交互后都会自动更新。分别在各自终端按 Ctrl+C 停止。
+
+样稿预览同时读取正式文章和以下两个专用目录，沿用下文的 Markdown 格式。
+
+- 示例随笔放在 `_drafts/demo/posts/<slug>.md`。
+- 示例日报放在 `_drafts/demo/daily/YYYY-MM-DD.md`。
+
+同名时优先采用正式目录的文件，标记为 `draft: true` 的内容不显示。示例目录只放可供本机演示的文章，私人草稿另存于 `_drafts/` 的其他目录。示例文件不随仓库同步，新克隆的项目需要自行添加示例才会看到额外文章。正常的 `npm run dev` 和 `npm run build` 均不读取示例。
+
 ## 写随笔
 
 在 `src/content/posts/` 里新建 `walk.md`。文件名用于生成网址，如 `/posts/walk.html`。建议用小写英文、数字和短横线，发布后保持文件名不变。
@@ -154,6 +165,10 @@ tags: ["运动想象", "CSP", "跨被试", "MNE-Python"]
 - 文章页面模板在 `src/pages/posts/[slug].astro`，文章字段在 `src/content.config.ts`。
 - 全站布局在 `src/layouts/Layout.astro`，正文布局在 `src/layouts/Reader.astro`，样式在 `src/styles/blog.css`。
 - 顶栏搜索（快捷键 `/`）按需加载 `/search.json`，可查公开随笔与日报正文。日报页内搜索只匹配日期、标题、摘要、分类与标签。
+- `/archive.html` 按年月展示时间轴。`#categories` 和 `#tags` 分别打开日报分类和标签索引，选择具体项目后可分享带筛选条件的链接。
+- 侧栏公告在 `src/data/announcement.md` 中编辑，清空正文即可隐藏。分类、标签频率与文章数量只统计已发布内容。
+- 网站信息的最后更新取公开文章的发布日期和修订日期中的最新值。修订旧文时可在随笔或日报的 Markdown 文件头添加 `updated: "2026-12-30"`，不会改变文章排序。字数按渲染后正文中的汉字、拉丁字母和数字词组估算。
+- 仅正式域名的生产构建加载[不蒜子](https://busuanzi.ibruce.info/)获取全站访客数、访问量及文章阅读量。浏览器会向该服务发送请求。打开带有搜索参数 `q` 的链接时跳过统计。本地预览及服务不可用时显示「—」。
 - `/rss.xml` 提供最近 30 篇公开文章的摘要订阅。检索和订阅都使用 `src/lib/library.ts` 汇总的公开文章清单。
 
 ## 生成静态网站

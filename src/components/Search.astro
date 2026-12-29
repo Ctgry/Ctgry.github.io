@@ -1,27 +1,34 @@
 ---
 import Icon from './Icon.astro';
 ---
-<button id="search-open" aria-label="全站搜索" title="全站搜索 (/)" aria-haspopup="dialog" hidden>
-  <Icon name="search"/><span>搜索</span>
-</button>
-<dialog id="search-dialog" class="card" aria-label="全站搜索">
-  <div class="search-box">
-    <Icon name="search" />
-    <input type="search" aria-label="搜索全文" placeholder="搜索随笔和科研日报全文" autofocus />
-    <button class="icon-button" aria-label="关闭搜索"><Icon name="close" /></button>
+<div class="search" role="search" aria-label="全站搜索" hidden>
+  <button id="search-open" aria-label="全站搜索" title="全站搜索 (/)" aria-expanded="false" aria-controls="search-panel" aria-keyshortcuts="/">
+    <Icon name="search" size={22}/>
+  </button>
+  <div id="search-panel" inert>
+    <div class="search-box">
+      <Icon name="search" />
+      <input type="search" aria-label="搜索全文" placeholder="搜索站内文章" autocomplete="off" aria-controls="hits"/>
+      <button class="icon-button" aria-label="关闭搜索"><Icon name="close" /></button>
+    </div>
+    <div class="card results">
+      <p role="status"></p>
+      <div id="hits"></div>
+    </div>
   </div>
-  <p role="status"></p>
-  <div id="hits"></div>
-</dialog>
+</div>
 <script>
   import type { Article } from '../lib/library';
   import { findTag, tagKey } from '../lib/tags';
-  const dialog = document.querySelector<HTMLDialogElement>('#search-dialog')!;
+  const search = document.querySelector<HTMLElement>('.topbar .search')!;
+  const panel = document.getElementById('search-panel')!;
   const opener = document.getElementById('search-open')!;
-  const input = dialog.querySelector('input')!;
-  const status = dialog.querySelector('p')!;
+  const input = panel.querySelector('input')!;
+  const status = panel.querySelector('p')!;
   const hits = document.getElementById('hits')!;
   let articles: (Article & {text: string})[] = [];
+  let loaded = false;
+  let loading = false;
   function showResults() {
     const query = input.value.trim().toLowerCase();
     const key = tagKey(findTag(query)?.name ?? query);
@@ -42,33 +49,56 @@ import Icon from './Icon.astro';
     }
     hits.scrollTop = 0;
   }
+
   async function openSearch() {
-    dialog.showModal();
+    search.classList.add('open');
+    panel.inert = false;
+    opener.setAttribute('aria-expanded', 'true');
+    opener.tabIndex = -1;
+    input.focus({ preventScroll: true });
     input.select();
-    if (articles.length) return;
+    if (loaded || loading) return;
     status.textContent = '正在加载文章…';
+    loading = true;
     try {
       const res = await fetch('/search.json');
       if (!res.ok) throw Error();
       articles = await res.json();
+      loaded = true;
       input.oninput = showResults;
       showResults();
     } catch {
       status.textContent = '搜索暂时不可用，请稍后重试。';
+    } finally {
+      loading = false;
     }
   }
-  opener.hidden = false;
+  function closeSearch(restoreFocus = false) {
+    search.classList.remove('open');
+    opener.setAttribute('aria-expanded', 'false');
+    opener.tabIndex = 0;
+    panel.inert = true;
+    if (restoreFocus) opener.focus({ preventScroll: true });
+  }
+  search.hidden = false;
   opener.onclick = openSearch;
-  dialog.querySelector('button')!.onclick = () => dialog.close();
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  panel.querySelector('button')!.onclick = () => closeSearch(true);
+  for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, event => {
+    if (!panel.inert && !search.contains(event.target as Node)) closeSearch();
+  });
   document.addEventListener('keydown', event => {
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === '/' && !document.querySelector('dialog[open]') &&
         !(event.target as Element).closest('input, select, textarea, [contenteditable]')) {
       event.preventDefault();
       openSearch();
+      return;
     }
-    if (!dialog.open) return;
+    if (panel.inert) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSearch(true);
+    }
     if (event.key === 'Enter' && event.target === input) hits.querySelector('a')?.click();
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -81,13 +111,55 @@ import Icon from './Icon.astro';
   });
 </script>
 <style>
-  #search-dialog { padding: 0; width: min(92vw, 620px); margin: 12vh auto auto; color: var(--ink); }
-  .search-box { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--rule); }
-  input { border: none; outline: none; flex: 1; background: transparent; min-width: 0; }
-  .search-box:focus-within { border-color: var(--accent); }
+  .search {
+    position: relative; flex: 1; min-width: 0; display: flex; justify-content: flex-end; align-items: center; height: 44px;
+  }
+  #search-open {
+    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+    transition: opacity .1s .19s, background-color .18s, color .18s;
+  }
+  #search-open:is(:hover,:focus-visible) { background: var(--soft); color: var(--accent); }
+  .open #search-open { opacity: 0; pointer-events: none; transition-delay: 0s; }
+  #search-panel {
+    position: absolute; right: 0; top: 0; width: min(100%, 360px);
+    pointer-events: none; opacity: 0; transition: opacity .1s .18s;
+  }
+  .open #search-panel { pointer-events: auto; opacity: 1; transition-delay: 0s; }
+  .search-box {
+    display: flex; align-items: center; gap: 9px; height: 44px; padding-left: 15px;
+    border: 1px solid var(--wave); border-radius: 999px; background: var(--card);
+    color: var(--accent); box-shadow: 0 0 0 3px var(--soft);
+    width: 44px; margin-left: auto; overflow: clip;
+    transition: width .22s .04s cubic-bezier(.5,0,.8,.45);
+  }
+  .open .search-box { width: 100%; transition: width .28s cubic-bezier(.22,.75,.2,1); }
+  .search-box > :global(*) { opacity: 0; transition: opacity .1s; }
+  .open .search-box > :global(*) { opacity: 1; transition-delay: .1s; }
+  input { border: none; outline: none; flex: 1; color: var(--ink); background: transparent; min-width: 0; font-size: 16px; }
+  input::-webkit-search-cancel-button { display: none; }
+  .icon-button { flex: none; color: var(--muted); border-radius: 50%; outline-offset: -4px; }
+  .icon-button:hover { color: var(--accent); background: var(--soft); }
+  .results {
+    position: absolute; top: calc(100% + 12px); right: 0; width: max(100%, 400px);
+    padding: 12px 8px 8px; font-size: 15px; line-height: 1.55; color: var(--ink);
+    box-shadow: 0 10px 30px #051c131a;
+    transform: translateY(-7px); opacity: 0; visibility: hidden;
+    transition: opacity .1s, transform .14s, visibility 0s .14s;
+  }
+  .open .results { transform: none; opacity: 1; visibility: visible; transition-delay: .1s,.1s,0s; }
   p, #hits :global(small) { color: var(--muted); font-size: 13px; display: block; }
-  p { margin: 14px 20px 8px; }
-  #hits { overflow: auto; max-height: 50dvh; padding: 5px 8px 12px; }
-  #hits :global(a) { display: block; border-radius: 8px; padding: 9px 12px; overflow-wrap: anywhere; }
-  #hits :global(a:is(:hover, :focus)) { background: var(--soft); }
+  p { padding: 0 12px 9px; }
+  #hits { overflow: auto; max-height: min(52dvh, 430px); overscroll-behavior: contain; }
+  #hits :global(a) { display: block; border-radius: 9px; padding: 9px 12px; overflow-wrap: anywhere; outline-offset: -2px; }
+  #hits :global(a:is(:hover, :focus)) { background: var(--soft); color: var(--accent); }
+  @media (max-width: 900px) {
+    .results { width: 100%; }
+  }
+  @media (max-width: 860px) {
+    #search-panel { width: 100%; }
+  }
+  @media (max-width: 660px) {
+    .results { left: 0; width: calc(100% + 83px); }
+    .search-box { gap: 6px; padding-left: 12px; }
+  }
 </style>

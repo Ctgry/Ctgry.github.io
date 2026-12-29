@@ -23,6 +23,7 @@ const unit = daily ? '期' : '篇';
     <h1><Icon name="note" size={25}/><span>{daily ? <DailyTitle title={title}/> : title}</span></h1>
     <div class="meta">
       <time datetime={date}><Icon name="date" size={17}/>{date}{daily && ' · ' + weekday(date)}</time>
+      <div title="本文阅读量"><Icon name="eye" size={17}/>阅读 <span id="busuanzi_value_page_pv">—</span></div>
       {categories.length > 0 && <div><Icon name="folder" size={17}/>
         {categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}
       </div>}

@@ -2,41 +2,198 @@
 import Layout from '../layouts/Layout.astro';
 import Divider from '../components/Divider.astro';
 import Icon from '../components/Icon.astro';
-import { library, article, filterUrl, type Article } from '../lib/library';
+import TagCloud from '../components/TagCloud.astro';
+import { library } from '../lib/library';
 
-const { all, tags, categories } = await library();
-const months = new Map<string, Article[]>();
-for (const entry of all) {
-  const item = article(entry);
-  const month = item.date.slice(0, 7);
-  if (!months.has(month)) months.set(month, []);
-  months.get(month)!.push(item);
-}
+const { all, years, tags, categories, tagCounts, categoryCounts } = await library();
 ---
-<Layout title="文章归档" description="按月份浏览全部随笔和科研日报。" active="归档">
+<Layout title="文章归档" description="按时间、分类或标签浏览随笔和科研日报。" active="归档">
   <div class="section-heading"><h1><Icon name="date" size={26}/>文章归档</h1><Divider /></div>
-  {[...months].map(([month, items]) => (
-    <section class="card panel">
-      <h2>{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</h2>
-      {items.map(item => <a class="row" href={item.href}>
-        <time datetime={item.date}>{item.date.slice(5)}</time>
-        <span>{item.daily ? '日报' : '随笔'}</span>{item.title}
+  <div class="card archive">
+    <nav id="archive-nav" aria-label="归档方式">
+      <a href="#time"><Icon name="clock" size={18}/>时间归档</a>
+      <a href="#categories"><Icon name="folder" size={18}/>分类</a>
+      <a href="#tags"><Icon name="tag" size={18}/>标签</a>
+    </nav>
+    <section id="categories" aria-label="日报分类">
+      {categories.map(name => <a href={'#categories/' + encodeURIComponent(name)} data-name={name}>
+        <Icon name="folder" size={22}/><strong>{name}</strong><small>{categoryCounts.get(name)} 篇</small>
       </a>)}
+      {!categories.length && <p>暂无分类</p>}
     </section>
-  ))}
-  {!months.size && <p class="empty">还没有发布文章。</p>}
-  <section id="categories" class="card panel">
-    <h2><Icon name="folder" />日报分类</h2>
-    <div class="chips">{categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}</div>
-  </section>
-  <section id="tags" class="card panel">
-    <h2><Icon name="tag" />标签索引</h2>
-    <div class="chips">{tags.map(name => <a href={filterUrl('tag', name)}>{name}</a>)}</div>
-  </section>
+    <section id="tags" aria-label="标签索引">
+      <TagCloud tags={tags} counts={tagCounts}>
+        <label><Icon name="search" size={18}/><input type="search" placeholder="搜索标签" aria-label="搜索标签"/></label>
+        <select aria-label="标签排序"><option value="count">按频率</option><option value="name">按名称</option></select>
+      </TagCloud>
+      <p id="no-tag" role="status" hidden>没有匹配的标签</p>
+    </section>
+    <div id="summary" hidden>
+      <strong role="status"></strong>
+      <a href="#time">清除筛选 <Icon name="close" size={16}/></a>
+    </div>
+    <div id="time">
+      <div class="tools" id="scope" role="group" aria-label="文章类型">
+        <button data-type="all" aria-pressed="true">全部</button>
+        <button data-type="note" aria-pressed="false">随笔</button>
+        <button data-type="daily" aria-pressed="false">日报</button>
+        <span role="status">共 {all.length} 篇</span>
+      </div>
+      {[...years].map(([year, months]) => (
+        <section class="timeline">
+          <h2>{year} 年</h2>
+          {[...months].map(([month, items]) => (
+            <section class="month" id={month}>
+              <h3>{Number(month.slice(5))} 月</h3>
+              {items.map(item => <a class="row" href={item.href} data-type={item.daily ? 'daily' : 'note'}
+                data-tags={JSON.stringify(item.tags)} data-categories={JSON.stringify(item.categories)}>
+                <time datetime={item.date}>{item.date.slice(5)}</time>
+                <span class:list={['kind', {note: !item.daily}]}>{item.daily ? '日报' : '随笔'}</span>
+                <span>{item.title}</span>
+              </a>)}
+            </section>
+          ))}
+        </section>
+      ))}
+      <p class="empty" hidden={!!all.length}>暂无文章</p>
+    </div>
+  </div>
 </Layout>
+<script>
+  import { tagKey, findTag } from '../lib/tags';
+  const nav = document.getElementById('archive-nav')!;
+  // 顶部和正文快捷链接不应覆盖网址里的归档筛选条件。
+  document.querySelectorAll<HTMLAnchorElement>('#to-top, .skip').forEach(link => {
+    link.onclick = event => {
+      event.preventDefault();
+      const target = document.querySelector<HTMLElement>(link.hash)!;
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    };
+  });
+  const tags = document.getElementById('tags')!;
+  const categories = document.getElementById('categories')!;
+  const timeline = document.getElementById('time')!;
+  const scope = document.getElementById('scope')!;
+  const summary = document.getElementById('summary')!;
+  const input = tags.querySelector('input')!;
+  const sort = tags.querySelector('select')!;
+  const cloud = tags.querySelector<HTMLElement>('.cloud')!;
+  const labels = [...cloud.querySelectorAll('a')];
+  const rows = [...timeline.querySelectorAll<HTMLAnchorElement>('.row')].map(row => ({
+    row, tags: JSON.parse(row.dataset.tags!) as string[], categories: JSON.parse(row.dataset.categories!) as string[]
+  }));
+  function search() {
+    const query = tagKey(input.value);
+    const canonical = findTag(input.value)?.name;
+    for (const a of labels) {
+      const name = a.dataset.name!;
+      a.hidden = !tagKey(name).includes(query) && canonical !== name;
+    }
+    document.getElementById('no-tag')!.hidden = labels.some(a => !a.hidden);
+  }
+  input.oninput = search;
+  sort.onchange = () => {
+    const byName = (a: HTMLAnchorElement, b: HTMLAnchorElement) =>
+      a.dataset.name!.localeCompare(b.dataset.name!, 'zh-CN');
+    cloud.replaceChildren(...[...labels].sort(sort.value === 'name' ? byName :
+      (a,b) => Number(b.dataset.count) - Number(a.dataset.count)));
+  };
+  scope.querySelectorAll('button').forEach(button => button.onclick = () => {
+    location.hash = button.dataset.type === 'all' ? 'time' : 'time/' + button.dataset.type;
+  });
+  function show() {
+    const [key, encoded] = location.hash.slice(1).split('/');
+    const mode = key === 'categories' || key === 'tags' ? key : 'time';
+    let value = '';
+    try { value = decodeURIComponent(encoded || ''); } catch { /* 无效链接回到栏目 */ }
+    const type = mode === 'time' && ['note','daily'].includes(value) ? value : 'all';
+    tags.hidden = mode !== 'tags';
+    categories.hidden = mode !== 'categories';
+    scope.hidden = mode !== 'time';
+    nav.querySelectorAll('a').forEach(link => {
+      if (link.hash === '#' + mode) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    scope.querySelectorAll('button').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.type === type)));
+    const panel = mode === 'tags' ? tags : categories;
+    const selected = mode !== 'time' && [...panel.querySelectorAll<HTMLAnchorElement>('[data-name]')]
+      .find(a => a.dataset.name === value);
+    document.querySelector('.archive [data-name][aria-current]')?.removeAttribute('aria-current');
+    if (selected) {
+      if (selected.hidden) input.value = '';
+      selected.setAttribute('aria-current','true');
+    }
+    search();
+    summary.hidden = !selected;
+    timeline.hidden = mode !== 'time' && !selected;
+    let count = 0;
+    for (const item of rows) {
+      const matches = mode === 'time' ? type === 'all' || item.row.dataset.type === type : item[mode].includes(value);
+      item.row.hidden = !matches;
+      if (matches) count++;
+    }
+    timeline.querySelectorAll<HTMLElement>('.month,.timeline').forEach(group =>
+      group.hidden = !group.querySelector('.row:not([hidden])'));
+    timeline.querySelector<HTMLElement>('.empty')!.hidden = count > 0;
+    scope.querySelector('span')!.textContent = '共 ' + count + ' 篇';
+    summary.querySelector('strong')!.textContent = value + ' · ' + count + ' 篇';
+    summary.querySelector('a')!.href = '#' + mode;
+    const month = document.getElementById(key);
+    if (month?.classList.contains('month')) month.scrollIntoView();
+    else if (selected && summary.getBoundingClientRect().top > innerHeight * .75) summary.scrollIntoView();
+    else if (!encoded && ['time','categories','tags'].includes(key)) window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  show();
+</script>
 <style>
-  section + section { margin-top: 18px; }
-  section:target { border-color: var(--wave); }
-  .row { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
-  span { color: var(--accent); font-size: 14px; }
+  .archive { padding: 0 clamp(18px, 2.2vw, 34px) 28px; }
+  #archive-nav, #archive-nav a, #summary, .tools, label, #categories a { display: flex; align-items: center; gap: 9px; }
+  #archive-nav { gap: clamp(24px, 4vw, 60px); border-bottom: 1px solid var(--rule); margin-bottom: 22px; }
+  #archive-nav a { padding: 16px 1px 13px; border-bottom: 3px solid transparent; color: var(--muted); }
+  #archive-nav a:is([aria-current],:hover) { color: var(--accent); border-color: currentColor; }
+  #archive-nav a[aria-current] { font-weight: 650; }
+  #categories, #tags, #time { scroll-margin-top: 200px; }
+  #categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px),1fr)); gap: 14px; }
+  #categories a { padding: 15px; border-radius: 12px; border: 1px solid var(--rule); }
+  #categories a:is(:hover,[aria-current]) { background: var(--soft); border-color: var(--wave); }
+  small, .tools span { margin-left: auto; color: var(--muted); font-size: 14px; }
+  .tools, #summary { font-size: 15px; }
+  label, select { height: 42px; padding-inline: 12px; border: 1px solid var(--rule); border-radius: 9px; }
+  label { min-width: 0; flex: 1; }
+  label:focus-within { border-color: var(--accent); }
+  input { width: 100%; min-width: 0; background: none; border: 0; outline: 0; }
+  select { background: var(--card); }
+  #tags:has(.cloud.words) select { display: none; }
+  #summary { justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 24px; }
+  #summary strong { overflow-wrap: anywhere; }
+  #summary a { flex: none; color: var(--accent); }
+  #scope button { padding: 4px 14px; border-radius: 8px; }
+  #scope button[aria-pressed=true] { color: var(--accent); background: var(--soft); font-weight: 600; }
+  .timeline { margin-top: 22px; }
+  h2 { font-size: 23px; letter-spacing: .02em; }
+  .month { border-left: 2px solid var(--rule); margin-left: 8px; padding: 15px 0 2px 24px; }
+  h3 { font-size: 17px; position: relative; color: var(--accent); margin-bottom: 4px; }
+  h3::before { content: ''; position: absolute; top: 7px; left: -30px; width: 10px; height: 10px; border-radius: 50%; background: var(--wave); outline: 4px solid var(--card); }
+  .month:target h3::before { outline-color: var(--soft); background: var(--accent); }
+  .row { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 13px; padding: 13px 0; overflow-wrap: anywhere; }
+  .row + .row { border-top: 1px solid var(--rule); }
+  @media (max-width: 660px) {
+    .archive { padding: 0 14px 18px; }
+    #archive-nav { justify-content: space-between; font-size: 15px; gap: 4px; margin-bottom: 16px; }
+    #archive-nav a { gap: 5px; }
+    .month { padding-left: 14px; margin-left: 5px; }
+    h3::before { left: -20px; }
+    #scope button { padding-inline: 8px; }
+    .row { grid-template-columns: auto 1fr; justify-items: start; gap: 6px 10px; padding: 11px 0; }
+    .row span:last-child { grid-column: 1 / -1; }
+    select, label { padding-inline: 7px; }
+  }
+  @media (scripting: none) {
+    .tools { display: none; }
+    #tags { margin-top: 20px; }
+  }
 </style>

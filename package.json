@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "dev:demo": "astro dev --root preview --mode demo",
     "build": "astro build"
   },
   "dependencies": {

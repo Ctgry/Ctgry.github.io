@@ -1,10 +1,15 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { isDemo, withSamples } from './preview';
 
 export type Post = CollectionEntry<'posts'>;
 
 // 使用作者填写的当地日期和时间，避免转换时区造成归档日期变化。
 export async function publishedPosts() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const samples = isDemo ? await getCollection('samplePosts') : [];
+  const posts = withSamples(
+    await getCollection('posts'),
+    samples.map((item): Post => ({ ...item, collection: 'posts' })),
+  );
   return posts.sort((a, b) =>
     b.data.date.localeCompare(a.data.date) ||
     b.data.time.localeCompare(a.data.time) ||
