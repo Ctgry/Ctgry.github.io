@@ -13,15 +13,20 @@ const posts = defineCollection({
   }),
 });
 
+const category = z.enum(['前沿研究', '方法回顾', '工具介绍']);
 const daily = defineCollection({
   loader: glob({ base: './src/content/daily', pattern: '*.md' }),
   schema: z.object({
     title: z.string().trim().min(1),
     description: z.string().trim().min(1),
-    category: z.string().trim().min(1),
-    tags: z.array(z.string().trim().min(1)).default([]).transform(tags => [...new Set(tags)]),
+    category: category.optional(),
+    categories: z.array(category).min(1).optional(),
+    tags: z.array(z.string().trim().min(1)).default([]),
     draft: z.boolean().default(false),
-  }),
+  }).transform(({ category, categories, ...data }) => ({
+    ...data,
+    categories: [...new Set(categories ?? (category ? [category] : []))],
+  })).refine(data => data.categories.length > 0, '请为日报填写至少一个分类'),
 });
 
 export const collections = { posts, daily };
