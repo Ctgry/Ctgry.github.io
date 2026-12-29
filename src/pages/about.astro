@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import GitHub from '../components/GitHub.astro';
+---
+<Layout title="关于我" description="关于 Ctgry 和这个博客。" active="关于我">
+    <article class="prose">
+      <h1>关于我</h1>
+      <p>你好，我是 Ctgry。</p>
+      <p>我把写代码时遇到的小问题、试过的方法和日常的想法记在这里。有时是一段能用上的命令，有时只是想把一件事讲清楚。</p>
+      <p>这个博客从一个 HTML 文件开始，现在用 Astro 生成页面，发布在 GitHub Pages 上。</p>
+      <GitHub />
+    </article>
+</Layout>

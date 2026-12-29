@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { postUrl, publishedPosts, type Post } from '../lib/posts';
+
+const years = new Map<string, Post[]>();
+for (const post of await publishedPosts()) {
+  const year = post.data.date.slice(0, 4);
+  if (!years.has(year)) years.set(year, []);
+  years.get(year)!.push(post);
+}
+---
+<Layout title="随笔" description="按年份浏览 Ctgry 的随笔。" active="随笔">
+  <h1>随笔</h1>
+  {[...years].map(([year, posts]) => (
+    <section class="archive">
+      <h2>{year}</h2>
+      {posts.map(post => (
+        <a href={postUrl(post)}>
+          <time datetime={post.data.date}>{post.data.date.slice(5)}</time>
+          {post.data.title}
+        </a>
+      ))}
+    </section>
+  ))}
+  {!years.size && <p class="empty">还没有发布随笔。</p>}
+</Layout>

@@ -1,0 +1,45 @@
+---
+import '../styles/blog.css';
+import ThemeToggle from '../components/ThemeToggle.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  active: '首页' | '随笔' | '关于我';
+}
+const { title, description, active } = Astro.props;
+const links = [
+  { label: '首页', href: '/' },
+  { label: '随笔', href: '/notes.html' },
+  { label: '关于我', href: '/about.html' },
+];
+const current = Astro.url.pathname.startsWith('/posts/') ? 'location' : 'page';
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title} · Ctgry</title>
+    <script is:inline>
+      let theme;
+      try { theme = localStorage.getItem('ctgry-theme'); } catch {}
+      document.documentElement.dataset.theme = theme ||
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+  </head>
+  <body id="top">
+    <header>
+      <a class="brand" href="/" aria-label="Ctgry 首页">Ctgry<span>.</span></a>
+      <nav aria-label="主导航">
+        {links.map(({ label, href }) => (
+          <a href={href} aria-current={active === label ? current : undefined}>{label}</a>
+        ))}
+        <ThemeToggle />
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer><span>© {new Date().getFullYear()} Ctgry</span><a href="#top">回到顶部 ↑</a></footer>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+---
+import Layout from '../layouts/Layout.astro';
+import GitHub from '../components/GitHub.astro';
+import { postUrl, publishedPosts, summary } from '../lib/posts';
+
+const recent = (await publishedPosts()).slice(0, 3);
+---
+<Layout title="个人博客" description="Ctgry 的个人博客，记录编程笔记与生活随想。" active="首页">
+  <section class="intro">
+    <h1>你好，我是 <em>Ctgry</em><span>.</span></h1>
+    <p>在这里写编程笔记，也记生活琐事。</p>
+    <GitHub />
+  </section>
+  <section aria-labelledby="recent">
+    <div class="section-title">
+      <h2 id="recent">最近随笔</h2>
+      <a href="/notes.html">查看全部 <span aria-hidden="true">→</span></a>
+    </div>
+    {recent.map(post => (
+      <article class="entry">
+        <h3><a href={postUrl(post)}>{post.data.title}</a></h3>
+        <time datetime={post.data.date}>{post.data.date}</time>
+        <p>{summary(post)}</p>
+      </article>
+    ))}
+    {!recent.length && <p class="empty">还没有发布随笔。</p>}
+  </section>
+</Layout>

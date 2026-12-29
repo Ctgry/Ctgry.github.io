@@ -1,0 +1,30 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import { postUrl, publishedPosts, summary, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await publishedPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, older: posts[i + 1] },
+  }));
+}
+
+interface Props { post: Post; older?: Post }
+const { post, older } = Astro.props;
+const { Content } = await render(post);
+const { title, date } = post.data;
+const [year, month, day] = date.split('-');
+---
+<Layout title={title} description={summary(post)} active="随笔">
+  <article class="prose">
+    <a class="back" href="/notes.html">← 全部随笔</a>
+    <h1>{title}</h1>
+    <time datetime={date}>{year} 年 {month} 月 {day} 日</time>
+    <Content />
+  </article>
+  {older
+    ? <a class="next" href={postUrl(older)}>下一篇 · {older.data.title} →</a>
+    : <a class="next" href="/">返回首页 →</a>}
+</Layout>
