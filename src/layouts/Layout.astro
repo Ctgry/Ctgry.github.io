@@ -3,10 +3,14 @@ import 'katex/dist/katex.min.css';
 import '../styles/blog.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 
+import Sidebar from '../components/Sidebar.astro';
+import Search from '../components/Search.astro';
+import Icon from '../components/Icon.astro';
+
 interface Props {
   title: string;
   description: string;
-  active: '首页' | '随笔' | '科研日报' | '关于我';
+  active: '首页' | '随笔' | '科研日报' | '关于我' | '归档';
 }
 const { title, description, active } = Astro.props;
 const links = [
@@ -23,6 +27,7 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <link rel="alternate" type="application/rss+xml" title="Ctgry" href="/rss.xml" />
     <title>{title} · Ctgry</title>
     <script is:inline>
       let theme;
@@ -32,16 +37,56 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
     </script>
   </head>
   <body id="top">
-    <header>
+    <a class="skip" href="#main">跳到正文</a>
+    <header class="topbar">
       <a class="brand" href="/" aria-label="Ctgry 首页">Ctgry<span>.</span></a>
-      <nav aria-label="主导航">
+      <Search />
+      <nav id="navigation" aria-label="主导航">
         {links.map(({ label, href }) => (
-          <a href={href} aria-current={active === label ? current : undefined}>{label}</a>
+          <a href={href} aria-current={active === label ? current : undefined}>{label === '关于我' ? '关于' : label}</a>
         ))}
-        <ThemeToggle />
       </nav>
+      <ThemeToggle />
+      <button class="icon-button" id="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="navigation">
+        <Icon name="menu" size={24} /><Icon name="close" size={24} />
+      </button>
     </header>
-    <main><slot /></main>
-    <footer><span>© {new Date().getFullYear()} Ctgry</span><a href="#top">回到顶部 ↑</a></footer>
+    <div class="columns">
+      <main id="main"><slot /></main>
+      <Sidebar daily={active === '科研日报'} reading={current === 'location'}>
+        <slot name="sidebar" />
+      </Sidebar>
+    </div>
+    <footer>
+      <div><a href="/archive.html">文章归档</a> · <a href="/archive.html#tags">标签索引</a> · <a href="/rss.xml">RSS</a></div>
+      <div>© {new Date().getFullYear()} Ctgry · <a href="https://astro.build/">Built with Astro</a></div>
+    </footer>
+    <a href="#top" id="to-top" class="card float-button" aria-label="回到顶部" hidden><Icon name="up" /></a>
+    <script>
+      const menu = document.getElementById('menu')!;
+      const nav = document.getElementById('navigation')!;
+      function expand(open: boolean) {
+        menu.setAttribute('aria-expanded', String(open));
+        nav.classList.toggle('open', open);
+      }
+      menu.onclick = () => {
+        const open = !nav.classList.contains('open');
+        expand(open);
+        if (open) nav.querySelector('a')?.focus();
+      };
+      for (const type of ['click', 'focusin']) document.addEventListener(type, event => {
+        if (!(event.target as Element).closest('#navigation, #menu')) expand(false);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && nav.classList.contains('open')) {
+          expand(false);
+          menu.focus();
+        }
+      });
+      const top = document.getElementById('to-top')!;
+      const update = () => { top.hidden = scrollY < innerHeight * .75; };
+      window.addEventListener('scroll', update, { passive: true });
+      update();
+    </script>
   </body>
 </html>

@@ -1,0 +1,16 @@
+---
+interface Props { wave?: boolean }
+---
+<span class="divider" aria-hidden="true">
+  {Astro.props.wave && (
+    <svg viewBox="0 0 206 40" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 20H9q3 0 5-2t5 2q3 3 6-1t5 1q3 6 6-2t5 4Q44 37 48 12T55 20Q58 32 61 19T67 21Q70 24 73 18T79 21Q82 28 86 13T92 23Q95 43 99 14T106 22Q109 39 112 17T119 22Q122 26 125 19T132 20Q135 25 139 18T145 21Q148 28 152 15T159 25Q162 34 165 20T172 21Q175 24 178 19T185 20Q188 22 191 20H206"/>
+    </svg>
+  )}
+</span>
+<style>
+  .divider { color: var(--wave); display: flex; flex: 1; align-items: center; min-width: 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: currentColor; }
+  .divider:has(svg)::before { flex: .35; }
+  .divider svg { width: min(60%, 195px); }
+</style>

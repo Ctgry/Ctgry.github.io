@@ -1,34 +1,52 @@
-<button id="theme" type="button" aria-label="切换明暗主题">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path class="moon" d="M20.8 14A9 9 0 1 1 10 3.2 7.6 7.6 0 0 0 20.8 14Z"/>
-    <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6m12 12 1.4 1.4m0-14.8L18 6M6 18l-1.4 1.4"/></g>
-  </svg>
-</button>
-
+---
+import Icon from './Icon.astro';
+---
+<div class="theme-picker">
+  <button type="button" class="icon-button" id="theme" aria-label="选择主题" aria-expanded="false" aria-controls="themes">
+    <Icon name="sun" size={23}/><Icon name="moon" size={23}/>
+  </button>
+  <div id="themes" class="card" hidden>
+    <button data-mode="light">浅色</button>
+    <button data-mode="dark">深色</button>
+    <button data-mode="auto">跟随系统</button>
+  </div>
+</div>
 <script>
-  const root = document.documentElement;
-  const button = document.querySelector<HTMLButtonElement>('#theme')!;
-  const system = matchMedia('(prefers-color-scheme: dark)');
+  const trigger = document.querySelector<HTMLButtonElement>('#theme')!;
+  const panel = document.getElementById('themes')!;
+  const options = panel.querySelectorAll<HTMLButtonElement>('button');
+  const media = matchMedia('(prefers-color-scheme: dark)');
   const key = 'ctgry-theme';
-  function updateLabel() {
-    button.title = root.dataset.theme === 'dark' ? '切换到浅色模式' : '切换到深色模式';
-    button.setAttribute('aria-label', button.title);
+  function update(mode?: string) {
+    if (!mode) {
+      try { mode = localStorage.getItem(key) ?? 'auto'; } catch { mode = 'auto'; }
+    }
+    document.documentElement.dataset.theme = mode === 'auto' ? (media.matches ? 'dark' : 'light') : mode;
+    options.forEach(el => el.setAttribute('aria-pressed', String(mode === el.dataset.mode)));
   }
-
-  function followSystem() {
-    let choice;
-    try { choice = localStorage.getItem(key); } catch {}
-    root.dataset.theme = choice || (system.matches ? 'dark' : 'light');
-    updateLabel();
+  function toggle(open: boolean) {
+    panel.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
   }
-  button.addEventListener('click', () => {
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = next;
-    try { localStorage.setItem(key, next); } catch {}
-    updateLabel();
+  trigger.onclick = () => toggle(panel.hidden);
+  options.forEach(el => el.onclick = () => {
+    const mode = el.dataset.mode!;
+    try {
+      if (mode === 'auto') localStorage.removeItem(key);
+      else localStorage.setItem(key, mode);
+    } catch {}
+    update(mode);
+    toggle(false);
+    trigger.focus();
   });
-  system.addEventListener('change', followSystem);
-  window.addEventListener('pageshow', followSystem);
-  window.addEventListener('storage', followSystem);
-  updateLabel();
+  for (const type of ['click', 'focusin']) document.addEventListener(type, event => {
+    if (!(event.target as Element).closest('.theme-picker')) toggle(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (!panel.hidden && event.key === 'Escape') { toggle(false); trigger.focus(); }
+  });
+  media.addEventListener('change', () => update());
+  window.addEventListener('pageshow', () => update());
+  window.addEventListener('storage', () => update());
+  update();
 </script>

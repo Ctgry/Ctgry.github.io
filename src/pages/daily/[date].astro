@@ -1,8 +1,8 @@
 ---
 import { render } from 'astro:content';
-import Layout from '../../layouts/Layout.astro';
-import DailyTitle from '../../components/DailyTitle.astro';
-import { issueUrl, publishedIssues, weekday, type Issue } from '../../lib/daily';
+import Reader from '../../layouts/Reader.astro';
+import { article } from '../../lib/library';
+import { publishedIssues, type Issue } from '../../lib/daily';
 
 export async function getStaticPaths() {
   const issues = await publishedIssues();
@@ -15,87 +15,10 @@ export async function getStaticPaths() {
 interface Props { issue: Issue; newer?: Issue; older?: Issue }
 const { issue, newer, older } = Astro.props;
 const { Content, headings } = await render(issue);
-type Heading = (typeof headings)[number];
-const sections: { heading: Heading; children: Heading[] }[] = [];
-for (const heading of headings) {
-  if (heading.depth === 2) sections.push({ heading, children: [] });
-  if (heading.depth === 3) sections.at(-1)?.children.push(heading);
-}
-const { title, description, categories, tags } = issue.data;
-const [year, month, day] = issue.id.split('-');
 ---
-<Layout title={title + ' · 科研日报'} description={description} active="科研日报">
-  <article>
-    <a class="back" href="/daily.html">← 科研日报</a>
-    <div class="meta">
-      <time datetime={issue.id}>{year} 年 {Number(month)} 月 {Number(day)} 日 · {weekday(issue.id)}</time>
-      <div class="categories">
-        {categories.map(name => <a href={'/daily.html?category=' + encodeURIComponent(name)}>{name}</a>)}
-      </div>
-    </div>
-    <h1><DailyTitle title={title} /></h1>
-    {(sections.length >= 2 || sections.some(section => section.children.length)) && (
-      <details>
-        <summary>文章目录</summary>
-        <ul>
-          {sections.map(({ heading, children }) => (
-            <li>
-              <a href={'#' + heading.slug}>{heading.text}</a>
-              {children.length > 0 && (
-                <ul>
-                  {children.map(({ slug, text }) => <li><a href={'#' + slug}>{text}</a></li>)}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
-    )}
-    <div class="prose"><Content /></div>
-    {tags.length > 0 && (
-      <div class="tags">
-        {tags.map(tag => <a href={'/daily.html?tag=' + encodeURIComponent(tag)}>#{tag}</a>)}
-      </div>
-    )}
-  </article>
-  <div class="siblings">
-    {older && <a href={issueUrl(older)}>← 上一期 · {older.id}</a>}
-    <a href="/daily.html">全部日报</a>
-    {newer && <a href={issueUrl(newer)}>下一期 · {newer.id} →</a>}
-  </div>
-</Layout>
-
-<style>
-  .meta, .siblings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
-  .categories { display: flex; align-items: center; gap: 12px; color: var(--accent); }
-  .categories a + a::before { content: '·'; margin-right: 12px; color: var(--muted); }
-  .categories a:hover { text-decoration: underline; text-underline-offset: 4px; }
-  details { margin-top: 16px; font-size: 15px; color: var(--body); }
-  summary { width: fit-content; cursor: pointer; }
-  summary::marker, summary:hover, .prose :global(:is(h2, h3):target) { color: var(--accent); }
-  details ul { margin: 6px 0; padding-left: 1.3em; list-style: none; overflow-wrap: anywhere; }
-  details ul ul { margin-left: 2px; border-left: 1px solid var(--rule); padding-left: 1em; }
-  details > ul > li > a { color: var(--ink); font-weight: 600; }
-  details a { display: inline-block; padding: 2px 0; }
-  details a:hover { color: var(--accent); }
-  .tags { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 24px; color: var(--muted); font-size: 14px; }
-  h1 { margin-top: 12px; }
-  @media (max-width: 400px) {
-    h1 { font-size: clamp(24px, 7vw, 28px); }
-  }
-  .siblings { margin-top: 48px; justify-content: space-evenly; color: var(--muted); }
-  .prose :global(strong) { color: var(--ink); }
-  .prose :global(blockquote:first-child) { margin: 24px 0 38px; padding-left: 18px; }
-  .prose :global(:is(h2, h3)) { scroll-margin-top: 25px; margin-top: 1.9em; line-height: 1.6; }
-  .prose :global(h3) { font-size: 1.13em; color: var(--ink); }
-  .prose :global(h2 + h3) { margin-top: 1em; }
-  .prose :global(:is(h2, h3) + p) { margin-top: .8em; }
-  .prose :global(li + li) { margin-top: 10px; }
-  .prose :global(ol) { padding-left: 1.5em; }
-  .prose :global(li::marker) { color: var(--accent); }
-  .prose :global(hr) { margin: 42px 0 0; border: 0; border-top: 1px solid var(--rule); }
-  .prose :global(hr ~ p:not(hr ~ :is(h2, h3) ~ p)) { font-size: 15px; margin-top: 12px; }
-</style>
+<Reader item={article(issue)} older={older && article(older)} newer={newer && article(newer)} headings={headings}>
+  <Content />
+</Reader>
 
 <style is:global>
   .intervals {

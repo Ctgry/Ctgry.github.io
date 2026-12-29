@@ -1,197 +1,175 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import DailyTitle from '../components/DailyTitle.astro';
-import { issueUrl, publishedIssues, weekday, type Issue } from '../lib/daily';
+import Divider from '../components/Divider.astro';
+import Icon from '../components/Icon.astro';
+import Entry from '../components/Entry.astro';
+import { article, library } from '../lib/library';
 import { findTag } from '../lib/tags';
 
 const description = '脑电与脑机接口领域的论文阅读笔记。';
-const issues = await publishedIssues();
-const categories = [...new Set(issues.flatMap(issue => issue.data.categories))];
-const tags = [...new Set(issues.flatMap(issue => issue.data.tags))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
-const tagGroups = new Map<string, string[]>();
-for (const tag of tags) {
+const { issues, categories, tags } = await library();
+const groups = new Map<string, string[]>();
+for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
   const group = findTag(tag)?.group ?? '其他';
-  if (!tagGroups.has(group)) tagGroups.set(group, []);
-  tagGroups.get(group)!.push(tag);
-}
-const months = new Map<string, Issue[]>();
-for (const issue of issues) {
-  const key = issue.id.slice(0, 7);
-  if (!months.has(key)) months.set(key, []);
-  months.get(key)!.push(issue);
+  if (!groups.has(group)) groups.set(group, []);
+  groups.get(group)!.push(tag);
 }
 ---
 <Layout title="科研日报" description={description} active="科研日报">
-  <div class="masthead">
-    <div>
-      <h1>科研日报</h1>
-      <p>{description}</p>
-    </div>
-    <svg viewBox="0 0 240 72" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-      <path opacity=".35" d="M0 36h240" stroke-dasharray="2 4"/>
-      <path d="M0 36h13l6 -3 6 6 7 -4 4 3 4 -5 5 9 6 -12 4 6 4 -2 5 7 6 -15 6 20 6 -18 5 9 5 -5 4 8 6 -17 6 32 6 -48 6 56 6 -46 7 31 5 -12 6 5 4 -12 6 15 7 -20 6 23 6 -17 5 7 5 -3 5 7 6 -11 5 9 6 -6 5 4 6 -2 6 2 6 -1H240"/>
-    </svg>
-  </div>
-  {issues.length > 0 && (
-    <form id="filters" role="search" hidden>
-      <label class="search">
-        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true">
-          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6" />
-        </svg>
-        <input type="search" name="q" aria-label="搜索日报" placeholder="搜索标题、摘要、日期或标签" />
-      </label>
-      <select name="category" aria-label="按分类筛选">
-        <option value="">全部分类</option>
-        {categories.map(category => <option>{category}</option>)}
-      </select>
-      <select name="tag" aria-label="按标签筛选">
-        <option value="">全部标签</option>
-        {[...tagGroups].map(([group, names]) => (
-          <optgroup label={group}>{names.map(name => <option>{name}</option>)}</optgroup>
-        ))}
-      </select>
-      <div class="result" hidden>
-        <span role="status" aria-live="polite"></span>
-        <button type="reset">清除筛选</button>
-      </div>
-    </form>
-  )}
-  {[...months].map(([month, issues]) => (
-    <section class="month">
-      <div class="section-title">
-        <h2>{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</h2>
-        <span>{issues.length} 期</span>
-      </div>
-      {issues.map(issue => (
-        <a class="issue" href={issueUrl(issue)} data-date={issue.id} data-categories={JSON.stringify(issue.data.categories)}
-          data-tags={JSON.stringify(issue.data.tags)}>
-          <time datetime={issue.id}><b>{issue.id.slice(8)}</b> {weekday(issue.id)}</time>
-          <div>
-            <h3><DailyTitle title={issue.data.title} /></h3>
-            <p>{issue.data.description}</p>
-            <div class="topics">
-              {issue.data.categories.map(name => <span class="category">{name}</span>)}
-              {issue.data.tags.map(tag => <span>{tag}</span>)}
-            </div>
-          </div>
-          <span class="arrow" aria-hidden="true">→</span>
-        </a>
-      ))}
-    </section>
-  ))}
-  {!months.size && <p class="empty">还没有发布日报。</p>}
+  <div class="section-heading"><h1><Icon name="pulse" size={28}/>科研日报</h1><Divider wave /></div>
+  <p class="lead">{description}</p>
+  {issues.length ? (
+    <>
+      <form id="filters" role="search" hidden>
+        <label><Icon name="search" size={18} />
+          <input type="search" name="q" aria-label="搜索日报" placeholder="搜索日报" />
+        </label>
+        <select name="category" aria-label="按分类筛选">
+          <option value="">全部分类</option>
+          {categories.map(name => <option>{name}</option>)}
+        </select>
+        <select name="tag" aria-label="按标签筛选">
+          <option value="">全部标签</option>
+          {[...groups].map(([group, names]) => (
+            <optgroup label={group}>{names.map(name => <option>{name}</option>)}</optgroup>
+          ))}
+        </select>
+        <div class="date-field">
+          <input type="date" name="date" aria-label="按日期筛选" min={issues.at(-1)!.id} max={issues[0].id}/>
+          <span aria-hidden="true"><Icon name="date" size={18}/>日期</span>
+        </div>
+        <div class="result" hidden>
+          <span role="status"></span><button type="reset">清除筛选</button>
+        </div>
+      </form>
+      <section aria-label="日报列表" id="issues">
+        {issues.map(issue => <Entry item={article(issue)} archive />)}
+      </section>
+      <nav id="pages" aria-label="日报分页"></nav>
+    </>
+  ) : <p class="empty">还没有发布日报。</p>}
 </Layout>
 
 <script>
   import { findTag, tagKey } from '../lib/tags';
-
   const form = document.querySelector<HTMLFormElement>('#filters');
   if (form) {
     const search = form.querySelector('input')!;
     const category = form.querySelector<HTMLSelectElement>('[name=category]')!;
     const tag = form.querySelector<HTMLSelectElement>('[name=tag]')!;
+    const date = form.querySelector<HTMLInputElement>('[name=date]')!;
     const result = form.querySelector<HTMLElement>('.result')!;
-    const months = [...document.querySelectorAll<HTMLElement>('.month')].map(section => ({
-      section,
-      rows: [...section.querySelectorAll<HTMLElement>('.issue')].map(row => ({
-        row,
-        text: (row.dataset.date + ' ' + row.textContent).toLowerCase(),
-        categories: JSON.parse(row.dataset.categories!) as string[],
-        tags: JSON.parse(row.dataset.tags!) as string[],
-      })),
-    }));
-    function filter() {
-      const query = search.value.trim().toLowerCase();
-      const queryTag = tagKey(findTag(query)?.name ?? query);
-      let total = 0;
-      for (const { section, rows } of months) {
-        let count = 0;
-        for (const { row, text, categories, tags } of rows) {
-          const matches = text.includes(query) || tags.some(name => tagKey(name) === queryTag);
-          row.hidden = !matches ||
-            (!!category.value && !categories.includes(category.value)) ||
-            (!!tag.value && !tags.includes(tag.value));
-          if (!row.hidden) count++;
-        }
-        section.hidden = count === 0;
-        section.querySelector('.section-title span')!.textContent = count + ' 期';
-        total += count;
-      }
-      result.hidden = !(query || category.value || tag.value);
-      result.querySelector('span')!.textContent = total ? '找到 ' + total + ' 期' : '没有找到符合条件的日报';
+    const pages = document.getElementById('pages')!;
+    const fields = [search, category, tag, date];
+    const size = 8;
+    const rows = [...document.querySelectorAll<HTMLElement>('#issues article')].map(row => {
+      const day = row.dataset.date!;
+      const [, m, d] = day.split('-');
+      const tags: string[] = JSON.parse(row.dataset.tags!);
+      const categories: string[] = JSON.parse(row.dataset.categories!);
+      const text = [day, Number(m) + '月' + Number(d) + '日', row.querySelector('.entry-link')!.textContent,
+        row.querySelector('p')?.textContent, ...tags, ...categories].join(' ').toLowerCase();
+      return { row, day, text, categories, tags };
+    });
+
+    function filter(requested = 1) {
+      const q = search.value.toLowerCase().trim();
+      const key = tagKey(findTag(q)?.name ?? q);
+      const matches = rows.filter(item =>
+        (item.text.includes(q) || item.tags.some(name => tagKey(name) === key)) &&
+        (!category.value || item.categories.includes(category.value)) &&
+        (!tag.value || item.tags.includes(tag.value)) &&
+        (!date.value || item.day === date.value));
+      const count = Math.ceil(matches.length / size);
+      const page = Math.max(1, Math.min(count, Math.floor(requested) || 1));
+      const visible = new Set(matches.slice((page - 1) * size, page * size));
+      for (const item of rows) item.row.hidden = !visible.has(item);
+      result.hidden = !fields.some(field => field.value);
+      result.querySelector('span')!.textContent = matches.length ? '找到 ' + matches.length + ' 期' : '没有找到符合条件的日报';
       const url = new URL(location.href);
-      for (const field of [search, category, tag]) {
+      date.parentElement!.classList.toggle('selected', !!date.value);
+      for (const field of fields) {
         if (field.value) url.searchParams.set(field.name, field.value);
         else url.searchParams.delete(field.name);
       }
+      if (page > 1) url.searchParams.set('page', String(page));
+      else url.searchParams.delete('page');
       history.replaceState(history.state, '', url);
+
+      pages.replaceChildren();
+      if (count <= 1) return;
+      function link(n: number, text: string) {
+        const a = document.createElement('a');
+        url.searchParams.set('page', String(n));
+        a.href = url.href;
+        a.textContent = text;
+        a.setAttribute('aria-label', '第 ' + n + ' 页');
+        if (n === page) a.setAttribute('aria-current', 'page');
+        pages.append(a);
+      }
+      if (page > 1) link(page - 1, '‹');
+      for (let n = 1; n <= count; n++) {
+        if (n === 1 || n === count || Math.abs(n - page) <= 1) link(n, String(n));
+        else if (Math.abs(n - page) === 2) pages.append('…');
+      }
+      if (page < count) link(page + 1, '›');
     }
+
     const params = new URLSearchParams(location.search);
-    search.value = params.get('q') ?? '';
-    category.value = params.get('category') ?? '';
-    const requested = params.get('tag') ?? '';
-    const key = tagKey(findTag(requested)?.name ?? requested);
+    for (const field of fields) field.value = params.get(field.name) ?? '';
+    const value = params.get('tag') ?? '';
+    const key = tagKey(findTag(value)?.name ?? value);
     tag.value = [...tag.options].find(option => tagKey(option.value) === key)?.value ?? '';
-    form.addEventListener('input', filter);
+    if (category.selectedIndex === -1) category.value = '';
     form.addEventListener('submit', event => event.preventDefault());
+    form.addEventListener('input', () => filter());
     form.addEventListener('reset', event => {
       event.preventDefault();
-      search.value = category.value = tag.value = '';
+      fields.forEach(field => field.value = '');
       filter();
       search.focus();
     });
     form.hidden = false;
-    filter();
+    filter(Number(params.get('page')));
+    // 从详情页回到筛选结果时定位到原先打开的条目。
+    if (location.hash.startsWith('#issue-')) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({block: 'center'});
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
   }
 </script>
 
 <style>
-  .masthead { display: flex; justify-content: space-between; align-items: center; }
-  .masthead p { margin-top: 12px; color: var(--body); }
-  .masthead svg { width: 28%; color: var(--accent); }
-  [hidden] { display: none !important; }
-  form {
-    margin-top: 32px; display: grid; grid-template-columns: 1fr minmax(114px, auto) minmax(114px, auto);
-    font-size: 14px; gap: 12px; color: var(--body);
+  .lead { color: var(--body); margin: -6px 0 20px; }
+  form { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.15fr; gap: 12px; font-size: 15px; margin-bottom: 24px; }
+  input, select, label { min-width: 0; }
+  label, select, input[type=date] {
+    border: 1px solid var(--rule); border-radius: 9px; background: var(--card);
+    padding-inline: 12px; height: 44px; box-shadow: var(--shadow); width: 100%;
   }
-  input, select, button { font: inherit; color: inherit; }
-  select, .search { min-width: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
-  select, button { cursor: pointer; }
-  select { padding: 0 10px; max-width: 12em; height: 42px; }
-  .search { display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--muted); }
-  .search:focus-within, select:focus { border-color: var(--accent); }
-  input { flex: 1; min-width: 0; background: transparent; height: 40px; border: 0; outline: none; color: var(--ink); }
-  input::placeholder { color: var(--muted); }
-  .result { grid-column: 1/-1; display: flex; justify-content: space-between; }
-  button { padding: 0; border: 0; background: none; color: var(--accent); }
-  section { margin-top: 36px; }
-  .section-title span, .topics { font-size: 14px; color: var(--muted); }
-  .issue {
-    display: grid; grid-template-columns: 56px 1fr auto;
-    gap: 26px; padding: 30px 0; border-bottom: 1px solid var(--rule);
+  label { display: flex; gap: 8px; align-items: center; }
+  label:focus-within { border-color: var(--accent); }
+  input[type=search] { width: 100%; outline: none; border: none; background: none; }
+  .date-field { min-width: 0; position: relative; }
+  .date-field span { display: none; }
+  .date-field:not(.selected, :focus-within) span {
+    position: absolute; inset: 1px; border-radius: 9px; background: var(--card);
+    display: flex; align-items: center; gap: 9px; padding-left: 12px; pointer-events: none;
   }
-  time { text-align: center; font-size: 13px; }
-  b { display: block; font: 34px/1.05 Georgia, serif; color: var(--ink); margin-bottom: 5px; }
-  h3 { font-size: 22px; line-height: 1.5; font-weight: 600; }
-  .issue p { font-size: 15.5px; margin: 10px 0 13px; color: var(--body); }
-  .topics { display: flex; flex-wrap: wrap; gap: 0 14px; }
-  .topics .category { color: var(--accent); }
-  .topics span + span::before { content: '·'; margin-right: 14px; color: var(--muted); }
-  .issue > div { min-width: 0; overflow-wrap: anywhere; }
-  .arrow { font-size: 21px; line-height: 1.5; transition: transform .2s; }
-  .issue:hover .arrow { transform: translateX(4px); }
-  @media (max-width: 620px) {
-    .masthead svg { display: none; }
-    form { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
-    select { max-width: none; }
-    .search { grid-column: 1/-1; }
-    section { margin-top: 28px; }
-    .issue { grid-template-columns: 34px 1fr; gap: 16px; padding: 23px 0; }
-    b { font-size: 27px; }
-    h3 { font-size: 19px; }
-    .issue p { font-size: 15px; }
-    .topics { font-size: 13px; gap: 0 9px; }
-    .topics span + span::before { margin-right: 9px; }
-    .arrow { display: none; }
+  .date-field:not(.selected) input::-webkit-calendar-picker-indicator {
+    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer;
+  }
+  .result { grid-column: 1/-1; display: flex; justify-content: space-between; color: var(--muted); }
+  .result button { color: var(--accent); }
+  #pages:not(:empty) { margin-top: 24px; display: flex; justify-content: center; gap: 4px; align-items: center; flex-wrap: wrap; }
+  #pages :global(a) { padding: 5px; min-width: 38px; text-align: center; border-radius: 10px; }
+  #pages :global(a:is(:hover, [aria-current])) { color: var(--accent); background: var(--soft); }
+  @media (max-width: 1010px) {
+    form { grid-template-columns: 1fr 1fr; gap: 10px; }
+    label, select, input[type=date] { padding-inline: 7px; font-size: 16px; }
+    .date-field { grid-area: 1 / 2; }
+  }
+  @media (max-width: 365px) {
+    label, .date-field { grid-column: 1/-1; grid-row: auto; }
   }
 </style>

@@ -39,7 +39,7 @@ date: "2026-12-29"
 
 ## 科研日报
 
-日报与随笔分开管理。每天最多一篇，用北京时间的日期命名，例如 `src/content/daily/2026-12-28.md`。日期决定链接和排序，首页列出最近三期，[科研日报](https://ctgry.github.io/daily.html) 按月归档，可按关键词、日期、分类和标签筛选。
+日报与随笔分开管理。每天最多一篇，用北京时间的日期命名，例如 `src/content/daily/2026-12-28.md`。日期决定链接和排序，首页列出最近三期，[科研日报](https://ctgry.github.io/daily.html) 按日期倒序排列，每页 8 期，可按关键词、日期、分类和标签筛选。全部文章可在 `/archive.html` 按月浏览。
 
 ```md
 ---
@@ -66,7 +66,7 @@ $$
 Olaf Dimigen，2020，NeuroImage，同行评审。[原论文](https://doi.org/10.1016/j.neuroimage.2019.116117)
 ```
 
-一期可以收录多篇论文。用二级标题（`##`）划分「最新研究进展」「经典与方法回顾」「本期思考」，三级标题（`###`）标出各篇论文或工具。折叠目录会按这两级标题生成链接。没有新论文时可以只写回顾。公式用双美元符号包裹，行间公式的两组符号各占一行。写明发表日期、同行评审状态以及可核实的原文链接。
+一期可以收录多篇论文。用二级标题（`##`）划分「最新研究进展」「经典与方法回顾」「本期思考」，三级标题（`###`）标出各篇论文或工具。目录会按这两级标题生成链接，桌面端在侧栏显示，窄屏可用悬浮按钮展开。没有新论文时可以只写回顾。公式用双美元符号包裹，行间公式的两组符号各占一行。写明发表日期、同行评审状态以及可核实的原文链接。
 
 ### 分类与标签
 
@@ -150,9 +150,11 @@ tags: ["运动想象", "CSP", "跨被试", "MNE-Python"]
 
 ## 网站结构
 
-- 首页在 `src/pages/index.astro`，归档在 `src/pages/notes.astro`，关于我在 `src/pages/about.astro`。
+- 首页在 `src/pages/index.astro`，随笔在 `src/pages/notes.astro`，全站归档在 `src/pages/archive.astro`，关于我在 `src/pages/about.astro`。
 - 文章页面模板在 `src/pages/posts/[slug].astro`，文章字段在 `src/content.config.ts`。
-- 全站布局在 `src/layouts/Layout.astro`，样式在 `src/styles/blog.css`。
+- 全站布局在 `src/layouts/Layout.astro`，正文布局在 `src/layouts/Reader.astro`，样式在 `src/styles/blog.css`。
+- 顶栏搜索（快捷键 `/`）按需加载 `/search.json`，可查公开随笔与日报正文。日报页内搜索只匹配日期、标题、摘要、分类与标签。
+- `/rss.xml` 提供最近 30 篇公开文章的摘要订阅。检索和订阅都使用 `src/lib/library.ts` 汇总的公开文章清单。
 
 ## 生成静态网站
 

@@ -1,6 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { postUrl, publishedPosts, type Post } from '../lib/posts';
+import { publishedPosts, type Post } from '../lib/posts';
+
+import Entry from '../components/Entry.astro';
+import Icon from '../components/Icon.astro';
+import Divider from '../components/Divider.astro';
+import { article } from '../lib/library';
 
 const years = new Map<string, Post[]>();
 for (const post of await publishedPosts()) {
@@ -10,17 +15,14 @@ for (const post of await publishedPosts()) {
 }
 ---
 <Layout title="随笔" description="按年份浏览 Ctgry 的随笔。" active="随笔">
-  <h1>随笔</h1>
+  <div class="section-heading"><h1><Icon name="note" size={26}/>随笔</h1><Divider /></div>
   {[...years].map(([year, posts]) => (
-    <section class="archive">
-      <h2>{year}</h2>
-      {posts.map(post => (
-        <a href={postUrl(post)}>
-          <time datetime={post.data.date}>{post.data.date.slice(5)}</time>
-          {post.data.title}
-        </a>
-      ))}
+    <section class="block">
+      <h2 class="year">{year} 年</h2>
+      {posts.map(post => <Entry item={article(post)} />)}
     </section>
   ))}
-  {!years.size && <p class="empty">还没有发布随笔。</p>}
+  {!years.size && <div class="card panel prose">
+    <p>还没有发布随笔。可以先读读<a href="/daily.html">科研日报</a>。</p>
+  </div>}
 </Layout>

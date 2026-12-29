@@ -1,0 +1,88 @@
+---
+import type { MarkdownHeading } from 'astro';
+import Icon from './Icon.astro';
+interface Props { headings: MarkdownHeading[] }
+const items = Astro.props.headings.filter(h => h.depth === 2 || h.depth === 3);
+---
+{items.length > 1 && (
+  <>
+    <section class="card panel contents" id="contents">
+      <h2><Icon name="list"/>文章目录
+        <button class="icon-button" aria-label="关闭目录"><Icon name="close"/></button>
+      </h2>
+      <nav aria-label="文章目录">
+        {items.map(({ depth, slug, text }) =>
+          <a href={'#' + slug} class:list={[{sub: depth === 3}]}>{text}</a>)}
+      </nav>
+    </section>
+    <button id="toc-button" class="card float-button" aria-haspopup="dialog" aria-label="展开文章目录" hidden>
+      <Icon name="list" size={22}/>
+    </button>
+    <dialog id="sheet" aria-label="文章目录"></dialog>
+  </>
+)}
+<script>
+  const toc = document.getElementById('contents');
+  if (toc) {
+    const sheet = document.querySelector<HTMLDialogElement>('#sheet')!;
+    const opener = document.getElementById('toc-button')!;
+    opener.hidden = false;
+    const links = [...toc.querySelectorAll('a')];
+    const headings = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    const mobile = matchMedia('(max-width: 860px)');
+    function mount() {
+      sheet.close();
+      if (mobile.matches) sheet.append(toc!);
+      else opener.before(toc!);
+    }
+    mount();
+    mobile.addEventListener('change', mount);
+    function reveal(link: HTMLElement) {
+      const nav = link.parentElement!;
+      const { top, bottom } = link.getBoundingClientRect();
+      const box = nav.getBoundingClientRect();
+      if (top < box.top || bottom > box.bottom) nav.scrollTop += top - box.top - nav.clientHeight / 3;
+    }
+    let current = -1;
+    function highlight() {
+      let next = 0;
+      headings.forEach((heading, i) => {
+        if (heading && heading.getBoundingClientRect().top <= 90) next = i;
+      });
+      if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) next = links.length - 1;
+      if (next === current) return;
+      links[current]?.removeAttribute('aria-current');
+      links[next].setAttribute('aria-current', 'location');
+      if (!mobile.matches) reveal(links[next]);
+      current = next;
+    }
+    opener.onclick = () => {
+      sheet.showModal();
+      reveal(links[current]);
+    };
+    sheet.onclick = e => { if (e.target === sheet) sheet.close(); };
+    toc.onclick = e => {
+      if ((e.target as Element).closest('a, button')) sheet.close();
+    };
+    window.addEventListener('scroll', highlight, { passive: true });
+    window.addEventListener('resize', highlight);
+    highlight();
+  }
+</script>
+<style>
+  .contents { position: sticky; top: 20px; }
+  nav { overflow: auto; max-height: calc(100dvh - 132px); border-left: 2px solid var(--rule); }
+  nav a { display: block; padding: 6px 10px; line-height: 1.55; font-size: 15px; overflow-wrap: anywhere; border-radius: 0 8px 8px 0; }
+  nav .sub { padding-left: 24px; color: var(--muted); font-size: 14px; }
+  nav a[aria-current] { background: var(--soft); color: var(--accent); box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+  nav a:focus-visible { outline-offset: -2px; }
+  #toc-button, #contents button { display: none; }
+  #sheet { background: transparent; margin: auto auto 0; padding: 0; border: none; width: min(100%, 580px); max-width: 100%; }
+  @media (max-width: 860px) {
+    #toc-button, #sheet #contents button { display: grid; margin-left: auto; }
+    #toc-button { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .contents { border-radius: 20px 20px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+    nav { max-height: 57dvh; }
+    nav a { padding-block: 11px; }
+  }
+</style>

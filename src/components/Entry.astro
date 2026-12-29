@@ -1,0 +1,22 @@
+---
+import DailyTitle from './DailyTitle.astro';
+import Icon from './Icon.astro';
+import { filterUrl, type Article } from '../lib/library';
+interface Props { item: Article; archive?: boolean }
+const { item, archive } = Astro.props;
+const Heading = archive ? 'h2' : 'h3';
+const { date, title, description, href, categories, tags } = item;
+---
+<article id={archive ? 'issue-' + date : undefined} class="card entry" data-date={date} data-tags={archive ? JSON.stringify(tags) : undefined}
+  data-categories={archive ? JSON.stringify(categories) : undefined}>
+  {archive && <time datetime={date}><Icon name="date" size={16} />{date}</time>}
+  <Heading><a class="entry-link" href={href}>{item.daily ? <DailyTitle title={title} /> : title}</a></Heading>
+  {!archive && <time datetime={date}>{date}</time>}
+  {description && <p>{description}</p>}
+  <div class="entry-bottom">
+    <div class="chips">
+      {tags.map(tag => <a href={filterUrl('tag', tag)}>{tag}</a>)}
+    </div>
+    <span class="read" aria-hidden="true">阅读全文 <Icon name="arrow" size={17}/></span>
+  </div>
+</article>

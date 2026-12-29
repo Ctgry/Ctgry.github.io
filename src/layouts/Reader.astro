@@ -1,0 +1,74 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { weekday } from '../lib/daily';
+import Layout from './Layout.astro';
+import Divider from '../components/Divider.astro';
+import Icon from '../components/Icon.astro';
+import DailyTitle from '../components/DailyTitle.astro';
+import Contents from '../components/Contents.astro';
+import { filterUrl, type Article } from '../lib/library';
+
+interface Props { item: Article; older?: Article; newer?: Article; headings: MarkdownHeading[] }
+const { item, older, newer, headings } = Astro.props;
+const { title, description, daily, date, categories, tags } = item;
+const label = daily ? '科研日报' : '随笔';
+const list = daily ? '/daily.html' : '/notes.html';
+const unit = daily ? '期' : '篇';
+---
+<Layout title={daily ? title + ' · 科研日报' : title} description={description} active={label}>
+  <Contents slot="sidebar" headings={headings} />
+  <div class="progress" aria-hidden="true"></div>
+  <a id="back" href={list} data-date={date}><Icon name="back" size={18}/><span>返回{label}</span></a>
+  <article class="card reader">
+    <h1><Icon name="note" size={25}/><span>{daily ? <DailyTitle title={title}/> : title}</span></h1>
+    <div class="meta">
+      <time datetime={date}><Icon name="date" size={17}/>{date}{daily && ' · ' + weekday(date)}</time>
+      {categories.length > 0 && <div><Icon name="folder" size={17}/>
+        {categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}
+      </div>}
+    </div>
+    <Divider wave={daily} />
+    <div class="prose"><slot /></div>
+    {tags.length > 0 && <div class="chips">{tags.map(name => <a href={filterUrl('tag', name)}>{name}</a>)}</div>}
+  </article>
+  <nav class="siblings" aria-label="相邻文章">
+    {older && <a class="card panel" href={older.href}>
+      <span><Icon name="back" size={17}/> 上一{unit}</span>{older.title}
+    </a>}
+    {newer && <a class="card panel newer" href={newer.href}>
+      <span>下一{unit} <Icon name="arrow" size={17}/></span>{newer.title}
+    </a>}
+    {(!newer || !older) && <a class="card panel all" href={list}>全部{daily ? '日报' : '随笔'} <Icon name="arrow" size={17}/></a>}
+  </nav>
+  <template id="heading-icons">
+    <Icon name="pulse" size={23}/><Icon name="book" size={23}/><Icon name="idea" size={23}/>
+  </template>
+</Layout>
+<script>
+  const back = document.querySelector<HTMLAnchorElement>('#back')!;
+  if (back.pathname === '/daily.html' && document.referrer) {
+    const from = new URL(document.referrer);
+    if (from.origin === location.origin && from.pathname === '/daily.html' && from.search) {
+      from.hash = 'issue-' + back.dataset.date;
+      back.href = from.href;
+      back.querySelector('span')!.textContent = '返回筛选结果';
+    }
+  }
+  const icons = document.querySelector<HTMLTemplateElement>('#heading-icons')!.content;
+  document.querySelectorAll('.prose h2').forEach(heading => {
+    const title = heading.textContent || '';
+    const name = title.includes('思考') ? 'idea' : title.includes('研究进展') ? 'pulse' : 'book';
+    heading.prepend(icons.querySelector('.i-' + name)!.cloneNode(true));
+  });
+  const progress = document.querySelector<HTMLElement>('.progress')!;
+  const reader = document.querySelector('article.reader')!;
+  function measure() {
+    const { top, height } = reader.getBoundingClientRect();
+    const total = height - innerHeight;
+    const fraction = total <= 0 ? 0 : Math.max(0, Math.min(1, -top / total));
+    progress.style.transform = 'scaleX(' + fraction + ')';
+  }
+  window.addEventListener('scroll', measure, { passive: true });
+  window.addEventListener('resize', measure);
+  measure();
+</script>

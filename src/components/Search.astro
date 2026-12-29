@@ -1,0 +1,93 @@
+---
+import Icon from './Icon.astro';
+---
+<button id="search-open" aria-label="全站搜索" title="全站搜索 (/)" aria-haspopup="dialog" hidden>
+  <Icon name="search"/><span>搜索</span>
+</button>
+<dialog id="search-dialog" class="card" aria-label="全站搜索">
+  <div class="search-box">
+    <Icon name="search" />
+    <input type="search" aria-label="搜索全文" placeholder="搜索随笔和科研日报全文" autofocus />
+    <button class="icon-button" aria-label="关闭搜索"><Icon name="close" /></button>
+  </div>
+  <p role="status"></p>
+  <div id="hits"></div>
+</dialog>
+<script>
+  import type { Article } from '../lib/library';
+  import { findTag, tagKey } from '../lib/tags';
+  const dialog = document.querySelector<HTMLDialogElement>('#search-dialog')!;
+  const opener = document.getElementById('search-open')!;
+  const input = dialog.querySelector('input')!;
+  const status = dialog.querySelector('p')!;
+  const hits = document.getElementById('hits')!;
+  let articles: (Article & {text: string})[] = [];
+  function showResults() {
+    const query = input.value.trim().toLowerCase();
+    const key = tagKey(findTag(query)?.name ?? query);
+    const matches = articles.filter(item =>
+      [item.title, item.date, item.description, ...item.categories, ...item.tags, item.text]
+        .some(value => value.toLowerCase().includes(query)) ||
+        item.tags.some(tag => tagKey(tag) === key));
+    status.textContent = !matches.length ? '没有找到文章，试试其他关键词。' :
+      query ? '找到 ' + matches.length + ' 篇文章' : '最近更新';
+    hits.replaceChildren();
+    for (const item of matches.slice(0, query ? matches.length : 6)) {
+      const link = document.createElement('a');
+      link.href = item.href;
+      const detail = document.createElement('small');
+      detail.textContent = (item.daily ? '科研日报' : '随笔') + ' · ' + item.date;
+      link.append(detail, item.title);
+      hits.append(link);
+    }
+    hits.scrollTop = 0;
+  }
+  async function openSearch() {
+    dialog.showModal();
+    input.select();
+    if (articles.length) return;
+    status.textContent = '正在加载文章…';
+    try {
+      const res = await fetch('/search.json');
+      if (!res.ok) throw Error();
+      articles = await res.json();
+      input.oninput = showResults;
+      showResults();
+    } catch {
+      status.textContent = '搜索暂时不可用，请稍后重试。';
+    }
+  }
+  opener.hidden = false;
+  opener.onclick = openSearch;
+  dialog.querySelector('button')!.onclick = () => dialog.close();
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '/' && !document.querySelector('dialog[open]') &&
+        !(event.target as Element).closest('input, select, textarea, [contenteditable]')) {
+      event.preventDefault();
+      openSearch();
+    }
+    if (!dialog.open) return;
+    if (event.key === 'Enter' && event.target === input) hits.querySelector('a')?.click();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const current = document.activeElement;
+      const next = event.key === 'ArrowDown' ?
+        (current === input ? hits.firstElementChild : current?.nextElementSibling) :
+        (current === input ? hits.lastElementChild : current?.previousElementSibling);
+      ((next as HTMLElement) ?? input).focus();
+    }
+  });
+</script>
+<style>
+  #search-dialog { padding: 0; width: min(92vw, 620px); margin: 12vh auto auto; color: var(--ink); }
+  .search-box { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--rule); }
+  input { border: none; outline: none; flex: 1; background: transparent; min-width: 0; }
+  .search-box:focus-within { border-color: var(--accent); }
+  p, #hits :global(small) { color: var(--muted); font-size: 13px; display: block; }
+  p { margin: 14px 20px 8px; }
+  #hits { overflow: auto; max-height: 50dvh; padding: 5px 8px 12px; }
+  #hits :global(a) { display: block; border-radius: 8px; padding: 9px 12px; overflow-wrap: anywhere; }
+  #hits :global(a:is(:hover, :focus)) { background: var(--soft); }
+</style>
