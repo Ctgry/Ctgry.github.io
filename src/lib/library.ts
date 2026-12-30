@@ -1,6 +1,13 @@
 import { issueUrl, publishedIssues, type Issue } from './daily';
 import { postUrl, publishedPosts, summary, type Post } from './posts';
 
+// 正文和全站统计共用同一口径，排除链接地址及 KaTeX 重复的无障碍文本。
+export function wordCount(entry: Issue | Post) {
+  const text = (entry.rendered?.html ?? '').replace(/<!--[\s\S]*?-->|<math\b[\s\S]*?<\/math>/gi, '')
+    .replace(/<[^>]*>|&(?:#\w+|\w+);/g, ' ').replace(/https?:\/\/\S+/gi, ' ');
+  return text.match(/\p{Script=Han}|[\p{Script=Latin}\p{N}]+/gu)?.length ?? 0;
+}
+
 export function article(entry: Issue | Post) {
   const daily = entry.collection === 'daily';
   return {
@@ -50,10 +57,7 @@ async function loadLibrary() {
     months.get(month)!.push(item);
     if (item.date > updated) updated = item.date;
     if (entry.data.updated && entry.data.updated > updated) updated = entry.data.updated;
-    // 使用渲染后的正文，去掉链接地址与 KaTeX 重复的无障碍文本。
-    const text = (entry.rendered?.html ?? '').replace(/<!--[\s\S]*?-->|<math\b[\s\S]*?<\/math>/gi, '')
-      .replace(/<[^>]*>|&(?:#\w+|\w+);/g, ' ').replace(/https?:\/\/\S+/gi, ' ');
-    words += text.match(/\p{Script=Han}|[\p{Script=Latin}\p{N}]+/gu)?.length ?? 0;
+    words += wordCount(entry);
   }
   return { all, issues, posts, tags, categories, tagCounts, categoryCounts, years, words, updated };
 }

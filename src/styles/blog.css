@@ -162,12 +162,12 @@ aside .chips a { padding-inline: 10px; }
 .progress { position: fixed; inset: 0 0 auto; height: 3px; transform-origin: left; transform: scaleX(0); background: var(--accent); z-index: 4; }
 #back { width: fit-content; margin: 0 0 16px; }
 .reader { padding: clamp(22px, 2.5vw, 40px); overflow-wrap: anywhere; }
-.reader > h1 { display: flex; align-items: flex-start; gap: 12px; font-size: clamp(25px, 2vw, 30px); }
-.reader > h1 .icon { margin-top: .28em; }
-.reader > h1 > span { min-width: 0; }
-.meta { font-size: 14px; margin: 14px 0; flex-wrap: wrap; gap: 6px 20px; }
-.meta div { flex-wrap: wrap; gap: 10px; }
-.meta a + a::before { content: "·"; margin-right: 10px; }
+article.reader { padding-inline: max(clamp(22px, 2.5vw, 40px), (100% - 760px) / 2); }
+.reader > h1 { font-size: clamp(27px, 2.4vw, 30px); text-wrap: balance; }
+.meta { font-size: 14px; margin: 16px 0 12px; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); }
+.meta :is(time, div) { font-size: inherit; gap: 6px; white-space: nowrap; }
+.meta .reader-categories { flex-wrap: wrap; gap: 6px 9px; white-space: normal; }
+.meta a + a::before { content: "·"; margin-right: 9px; }
 .reader > .chips { margin-top: 28px; }
 .siblings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 20px; }
 .siblings a { font-size: 15px; overflow-wrap: anywhere; }
@@ -176,14 +176,57 @@ aside .chips a { padding-inline: 10px; }
 .newer span { justify-content: flex-end; }
 .siblings .all { justify-content: center; color: var(--accent); }
 .prose { font-size: 17px; line-height: 2; overflow-wrap: anywhere; }
+.reader > .prose { --number-width: 34px; --number-gap: 10px; line-height: 1.88; }
+@media (min-width: 1051px) {
+  .reader > .prose { font-size: 18px; }
+}
 .prose :is(h2, h3) { margin-top: 1.75em; line-height: 1.55; }
 .prose h2 { font-size: 22px; }
-.prose h2 .icon { margin-right: 10px; vertical-align: -3px; }
+.reader > .prose :is(h2, h3, h4) { text-wrap: balance; }
+.heading-phrase { display: inline-block; max-width: 100%; vertical-align: top; }
+.reader > .prose h2 {
+  display: flex; align-items: center; gap: 10px; margin: 48px 0 24px;
+  font-size: 25px; color: color-mix(in srgb, var(--ink) 60%, var(--accent));
+}
+.reader > .prose h2::after {
+  content: ""; height: 1px; flex: 1; margin-left: 6px;
+  background: linear-gradient(to right, var(--wave), transparent); opacity: .55;
+}
 .prose h3 { font-size: 1.13em; }
-.prose h2 + h3 { margin-top: 1em; }
+.reader > .prose h3 { font-size: 21px; margin: 36px 0 12px; }
+.reader > .prose h2 + h3 { margin-top: 0; }
+.reader > .prose h3.numbered {
+  display: grid; grid-template-columns: var(--number-width) minmax(0, 1fr);
+  gap: var(--number-gap); align-items: start;
+}
+.paper-number {
+  text-align: center; font-size: .8em; line-height: 1.8; margin-top: .07em;
+  font-variant-numeric: tabular-nums; border-radius: 7px;
+  background: var(--soft); color: var(--accent);
+}
+.reader > .prose > p.paper-info { line-height: 1.6; }
+.numbered + .paper-info { padding-left: calc(var(--number-width) + var(--number-gap)); }
+.paper-info strong { font-size: .88em; color: var(--muted); font-weight: 500; }
+/* 分隔线只出现在同一行的两项之间，换到行首时由父容器裁去。 */
+.paper-info strong:has(> span + span) {
+  display: flex; flex-wrap: wrap; gap: 3px 1.2em; overflow: hidden;
+}
+.paper-info strong > span { position: relative; text-wrap: balance; }
+.paper-info strong > span + span::before {
+  content: ""; position: absolute; left: -.6em; top: .3em; height: .9em;
+  border-left: 1px solid var(--muted); opacity: .65;
+}
+.reader > .prose :is(h4, .section-label) {
+  position: relative; padding-left: 12px; color: var(--ink);
+  font-size: 1em; margin: 26px 0 8px; line-height: 1.6;
+}
+.reader > .prose :is(h4, .section-label)::before {
+  content: ""; position: absolute; left: 0; top: .25em; height: 1.1em; width: 3px;
+  background: var(--wave); border-radius: 2px;
+}
 .prose p, .prose .github { margin-top: 1.1em; }
-.prose :is(h2, h3) + p { margin-top: .7em; }
-.prose h3 + p:has(> strong:only-child) strong { font-size: .88em; color: var(--muted); font-weight: 500; }
+.reader > .prose > p { margin-top: 1em; }
+.reader > .prose > :is(h2, h3, h4, .section-label) + p:not(.section-label) { margin-top: 0; }
 .prose .github { width: fit-content; }
 .prose li + li { margin-top: 8px; }
 .prose :is(ul,ol) { padding-left: 1.6em; }
@@ -267,8 +310,19 @@ pre { overflow: auto; padding: 1em; }
   .reader { padding: 16px; }
   article.reader { margin-inline: -4vw; border-inline: none; border-radius: 0; box-shadow: none; padding-inline: 4vw; }
   .reader > h1 { font-size: clamp(23px, 6.3vw, 27px); }
-  .reader > h1 .icon { display: none; }
+  /* 多段日报标题每行尽量容纳 16 个全角字，优先在问句或主副标题之间换行。 */
+  .reader > h1:has(> span + span) { font-size: clamp(19px, 5.9vw, 27px); letter-spacing: -.035em; }
+  .reader > .prose { --number-width: 30px; --number-gap: 8px; }
+  .reader > .prose h2 { font-size: clamp(18.5px, 5.4vw, 21px); margin: 38px 0 20px; }
+  .reader > .prose h3 { font-size: 18px; margin: 30px 0 10px; }
+  .meta { font-size: 13px; gap: 5px 14px; margin: 12px 0 8px; }
+  .meta :is(time, div) { gap: 5px; }
   .siblings { grid-template-columns: 1fr; }
+}
+@media (max-width: 370px) {
+  .reader > .prose h3 { font-size: clamp(16.5px, 5vw, 1.13em); letter-spacing: -.02em; }
+  .meta time span { display: none; }
+  .meta { column-gap: 10px; }
 }
 @media (scripting: none) {
   #menu, .theme-picker { display: none; }

@@ -1,16 +1,20 @@
 ---
 import type { MarkdownHeading } from 'astro';
-import { weekday } from '../lib/daily';
+import { weekday, type Issue } from '../lib/daily';
+import type { Post } from '../lib/posts';
 import Layout from './Layout.astro';
 import Divider from '../components/Divider.astro';
 import Icon from '../components/Icon.astro';
 import DailyTitle from '../components/DailyTitle.astro';
 import Contents from '../components/Contents.astro';
-import { filterUrl, type Article } from '../lib/library';
+import { article, filterUrl, wordCount, type Article } from '../lib/library';
 
-interface Props { item: Article; older?: Article; newer?: Article; headings: MarkdownHeading[] }
-const { item, older, newer, headings } = Astro.props;
-const { title, description, daily, date, categories, tags } = item;
+interface Props { entry: Issue | Post; older?: Article; newer?: Article; headings: MarkdownHeading[] }
+const { entry, older, newer, headings } = Astro.props;
+const { title, description, daily, date, categories, tags } = article(entry);
+const words = wordCount(entry);
+const minutes = Math.max(1, Math.round(words / (daily ? 300 : 400)));
+const { updated } = entry.data;
 const label = daily ? '科研日报' : '随笔';
 const list = daily ? '/daily.html' : '/notes.html';
 const unit = daily ? '期' : '篇';
@@ -20,16 +24,19 @@ const unit = daily ? '期' : '篇';
   <div class="progress" aria-hidden="true"></div>
   <a id="back" href={list} data-date={date}><Icon name="back" size={18}/><span>返回{label}</span></a>
   <article class="card reader">
-    <h1><Icon name="note" size={25}/><span>{daily ? <DailyTitle title={title}/> : title}</span></h1>
+    <h1>{daily ? <DailyTitle title={title}/> : title}</h1>
     <div class="meta">
-      <time datetime={date}><Icon name="date" size={17}/>{date}{daily && ' · ' + weekday(date)}</time>
-      <div title="本文阅读量"><Icon name="eye" size={17}/>阅读 <span id="busuanzi_value_page_pv">—</span></div>
-      {categories.length > 0 && <div><Icon name="folder" size={17}/>
+      <time datetime={date}><Icon name="date" size={16}/>{date}{daily && <span>· {weekday(date)}</span>}</time>
+      <div><Icon name="text" size={16}/>{words.toLocaleString('zh-CN')} 字</div>
+      <div><Icon name="clock" size={16}/>约 {minutes} 分钟</div>
+      <div title="本文阅读量"><Icon name="eye" size={16}/>阅读 <span id="busuanzi_value_page_pv">—</span></div>
+      {updated && updated > date && <time datetime={updated}><Icon name="update" size={16}/>{updated} 修订</time>}
+      {categories.length > 0 && <div class="reader-categories"><Icon name="folder" size={16}/>
         {categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}
       </div>}
     </div>
     <Divider wave={daily} />
-    <div class="prose"><slot /></div>
+    <div class="prose" data-daily={daily || undefined}><slot /></div>
     {tags.length > 0 && <div class="chips">{tags.map(name => <a href={filterUrl('tag', name)}>{name}</a>)}</div>}
   </article>
   <nav class="siblings" aria-label="相邻文章">
@@ -55,11 +62,60 @@ const unit = daily ? '期' : '篇';
       back.querySelector('span')!.textContent = '返回筛选结果';
     }
   }
+  // 日报用单独一段粗体作小标题。区分论文信息行和段落内的强调文字。
+  document.querySelectorAll('.prose[data-daily] > p').forEach(p => {
+    const strong = p.firstElementChild;
+    if (strong?.tagName !== 'STRONG') return;
+    // 兼容整行加粗的竖线分隔格式，以及各字段独立加粗的圆点分隔格式。
+    const fields = (p.textContent || '').split(/[｜|]|\s+·\s+/);
+    if (!p.previousElementSibling?.matches('h3') || fields.length === 1) {
+      if (p.childNodes.length === 1) p.classList.add('section-label');
+      return;
+    }
+    p.classList.add('paper-info');
+    if (p.querySelector(':not(strong)')) return;
+    p.replaceChildren(strong);
+    strong.replaceChildren(...fields.map(text => {
+      const field = document.createElement('span');
+      field.textContent = text.trim();
+      return field;
+    }));
+  });
+  document.querySelectorAll('.prose :is(h2, h3, h4)').forEach(heading => {
+    // 只拆出已有的论文编号，标题的 id 和目录链接继续沿用原文。
+    let label = heading;
+    const first = heading.firstChild;
+    if (heading.matches('h3') && first instanceof Text) {
+      const prefix = first.data.match(/^(\d+)\s*·\s*/);
+      if (prefix) {
+        const number = document.createElement('span');
+        number.className = 'paper-number';
+        number.textContent = prefix[1];
+        first.deleteData(0, prefix[0].length);
+        label = document.createElement('span');
+        label.append(...heading.childNodes);
+        heading.classList.add('numbered');
+        heading.append(number, label);
+      }
+    }
+    // 纯文本小标题优先在标点后换行，保留链接和公式的原始结构。
+    if (label.childElementCount) return;
+    const phrases = label.textContent?.match(/.+?(?:[，。？！：；]+|$)/gsu);
+    if (!phrases || phrases.length < 2) return;
+    label.replaceChildren(...phrases.map(text => {
+      const span = document.createElement('span');
+      span.className = 'heading-phrase';
+      span.textContent = text;
+      return span;
+    }));
+  });
   const icons = document.querySelector<HTMLTemplateElement>('#heading-icons')!.content;
   document.querySelectorAll('.prose h2').forEach(heading => {
     const title = heading.textContent || '';
     const name = title.includes('思考') ? 'idea' : title.includes('研究进展') ? 'pulse' : 'book';
-    heading.prepend(icons.querySelector('.i-' + name)!.cloneNode(true));
+    const label = document.createElement('span');
+    label.append(...heading.childNodes);
+    heading.append(icons.querySelector('.i-' + name)!.cloneNode(true), label);
   });
   const progress = document.querySelector<HTMLElement>('.progress')!;
   const reader = document.querySelector('article.reader')!;

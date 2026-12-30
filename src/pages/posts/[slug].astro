@@ -15,6 +15,6 @@ interface Props { post: Post; newer?: Post; older?: Post }
 const { post, older, newer } = Astro.props;
 const { Content, headings } = await render(post);
 ---
-<Reader item={article(post)} older={older && article(older)} newer={newer && article(newer)} headings={headings}>
+<Reader entry={post} older={older && article(older)} newer={newer && article(newer)} headings={headings}>
   <Content />
 </Reader>
