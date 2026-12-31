@@ -1,5 +1,7 @@
 ---
+import { monthName } from '../lib/format';
 import { library, filterUrl } from '../lib/library';
+import { site } from '../lib/site';
 import { isDemo } from '../lib/preview';
 import Icon from './Icon.astro';
 import GitHub from './GitHub.astro';
@@ -11,84 +13,125 @@ import TagCloud from './TagCloud.astro';
 
 interface Props { active: string; reading: boolean }
 const { active, reading } = Astro.props;
-const showTopics = !reading && (active === '首页' || active === '科研日报');
-const showMonths = showTopics || (!reading && active === '随笔');
+const showTopics = !reading && (active === 'Home' || active === 'Research Daily');
+const showMonths = showTopics || (!reading && active === 'Posts');
 const data = await library();
-const { all, tags, categories, tagCounts, categoryCounts, years, words, updated } = data;
-const email = 'chen-gy25@mails.tsinghua.edu.cn';
+const { all, tags, categories, tagCounts, categoryCounts, years, words } = data;
+const { name, avatar, bio, email } = site;
 const stats = [
-  ['文章', all.length, '/archive.html'],
-  ['标签', tags.length, '/archive.html#tags'],
-  ['分类', categories.length, '/archive.html#categories'],
+  ['Articles', all.length, '/archive.html'],
+  ['Tags', tags.length, '/archive.html#tags'],
+  ['Categories', categories.length, '/archive.html#categories'],
 ] as const;
 ---
 <aside>
   <section class="card profile">
-    <a class="author" href="/about.html" aria-label="关于 Ctgry">
-      <img src="/images/avatar.jpg" width="112" height="112" alt="" />
-      <strong>Ctgry</strong>
+    <a class="author" href="/about.html" aria-label={'About ' + name}>
+      <span class="portrait">
+        <img src={avatar} width="112" height="112" alt="" />
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M98 50a48 48 0 1 1-96 0a48 48 0 1 1 96 0Z" pathLength="1"/>
+        </svg>
+      </span>
+      <strong>{name}</strong>
     </a>
-    <p>读论文，写代码，记生活。</p>
+    {bio && <p lang="zh-CN">{bio}</p>}
     <div class="stats">
       {stats.map(([label, count, href]) => <a href={href}><b>{count}</b>{label}</a>)}
     </div>
     <div class="social">
       <GitHub compact />
-      <a id="mail" href={'mailto:' + email} title={'复制邮箱 ' + email} aria-label={'复制邮箱 ' + email}>
-        <Icon name="mail" size={24}/><span role="status"></span>
+      <a id="mail" href={'mailto:' + email} title={'Copy email address ' + email} aria-label={'Copy email address ' + email}>
+        <Icon name="mail" size={24}/><Icon name="check" size={24}/><span role="status"></span>
       </a>
-      <a href="/rss.xml" title="RSS 订阅" aria-label="RSS 订阅"><Icon name="rss" size={24}/></a>
+      <a href="/rss.xml" title="Subscribe via RSS" aria-label="Subscribe via RSS"><Icon name="rss" size={24}/></a>
     </div>
   </section>
   {announcementText.trim() && (
     <section class="card panel announcement">
-      <h2><Icon name="news" />公告{isDemo && ' · 样稿预览'}</h2>
-      <Announcement />
+      <h2><Icon name="news" />Announcement{isDemo && <small>Preview</small>}</h2>
+      <div lang="zh-CN"><Announcement /></div>
     </section>
   )}
   <div class="extras">
     <slot />
-    {active !== '关于我' && <Recent data={data} />}
+    {active !== 'About' && <Recent data={data} />}
     {showTopics && categories.length > 0 && (
       <details class="card panel fold" open>
-        <summary><h2><Icon name="folder" />分类<Icon name="chevron" size={16}/></h2></summary>
-        {categories.map(name => <a class="count" href={filterUrl('category', name)}>{name}<span>{categoryCounts.get(name)}</span></a>)}
-        <a class="more" href="/archive.html#categories">查看全部分类 <Icon name="arrow" size={16}/></a>
+        <summary><h2><Icon name="folder" />Categories<Icon name="chevron" size={16}/></h2></summary>
+        {categories.map(name => <a lang="zh-CN" class="count" href={filterUrl('category', name)}>{name}<span>{categoryCounts.get(name)}</span></a>)}
+        <a class="more" href="/archive.html#categories" aria-label="View All Categories">View All <Icon name="arrow" size={16}/></a>
       </details>
     )}
     {showTopics && tags.length > 0 && (
       <details class="card panel fold tag-panel" open>
-        <summary><h2><Icon name="tag" />标签<Icon name="chevron" size={16}/></h2></summary>
+        <summary><h2><Icon name="tag" />Tags<Icon name="chevron" size={16}/></h2></summary>
         <TagCloud tags={tags} counts={tagCounts} compact />
-        <a class="more" href="/archive.html#tags">查看全部标签 <Icon name="arrow" size={16}/></a>
+        <a class="more" href="/archive.html#tags" aria-label="View All Tags">View All <Icon name="arrow" size={16}/></a>
       </details>
     )}
     {showMonths && years.size > 0 && (
       <details class="card panel fold" open>
-        <summary><h2><Icon name="date"/>归档<Icon name="chevron" size={16}/></h2></summary>
+        <summary><h2><Icon name="date"/>Archives<Icon name="chevron" size={16}/></h2></summary>
         {[...years].map(([year, months], i) => (
           <details open={i === 0}>
-            <summary class="count"><Icon name="chevron" size={15}/>{year} 年
+            <summary class="count"><Icon name="chevron" size={15}/>{year}
               <span>{[...months.values()].reduce((sum, items) => sum + items.length, 0)}</span>
             </summary>
-            {[...months].map(([month, items]) => (
-              <a class="count" href={'/archive.html#' + month}>{Number(month.slice(5))} 月<span>{items.length}</span></a>
+            {[...months].map(([month, items], i) => (
+              <a class="count" style={`--delay:${Math.min(5,i)*22}ms`} href={'/archive.html#' + month}>{monthName(month)}<span>{items.length}</span></a>
             ))}
           </details>
         ))}
-        <a class="more" href="/archive.html">查看全部归档 <Icon name="arrow" size={16}/></a>
+        <a class="more" href="/archive.html" aria-label="View All Archives">View All <Icon name="arrow" size={16}/></a>
       </details>
     )}
-    <SiteInfo count={all.length} words={words} updated={updated}/>
+    <SiteInfo count={all.length} words={words}/>
   </div>
 </aside>
 <script>
+  import { setupFolds } from '../lib/sidebarMotion';
   const narrow = matchMedia('(max-width: 860px)');
-  function arrange() {
-    document.querySelectorAll<HTMLDetailsElement>('aside .fold').forEach(panel => panel.open = !narrow.matches);
-  }
+  const arrange = setupFolds(narrow);
   arrange();
   narrow.addEventListener('change', arrange);
+
+  // 沿圆环传递一小段不等幅的波，安静时保持正圆。
+  const author = document.querySelector<HTMLElement>('.profile .author')!;
+  const ring = author.querySelector<SVGPathElement>('.portrait path')!;
+  const circle = ring.getAttribute('d')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let waveFrame = 0;
+  function pulse() {
+    if (still.matches || waveFrame) return;
+    const start = performance.now();
+    function draw(now: number) {
+      const t = (now - start) / 1550;
+      if (t >= 1 || still.matches || !author.matches(':hover,:focus-visible')) {
+        ring.setAttribute('d', circle);
+        waveFrame = 0;
+        return;
+      }
+      // 只绘制波动所在的弧段，其余部分仍为精确的圆弧。
+      const angle = 2 * Math.PI * t;
+      const strength = Math.min(1, t * 6, (1 - t) * 5);
+      const point = (a: number, r = 48) =>
+        (50 + r * Math.cos(a)).toFixed(2) + ' ' + (50 + r * Math.sin(a)).toFixed(2);
+      const first = point(angle - .6);
+      let d = 'M' + first;
+      for (let i = -35; i <= 36; i++) {
+        const x = i / 36;
+        const signal = Math.sin(14*x) + .5*Math.sin(25*x + 1) + .32*Math.cos(36*x);
+        const delta = signal * Math.cos(x * Math.PI / 2) ** 2 * strength;
+        d += 'L' + point(angle + x * .6, 48 + delta * (delta > 0 ? 2.8 : 1.1));
+      }
+      ring.setAttribute('d', d + 'A48 48 0 1 1 ' + first + 'Z');
+      waveFrame = requestAnimationFrame(draw);
+    }
+    waveFrame = requestAnimationFrame(draw);
+  }
+  author.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') pulse(); });
+  author.addEventListener('focus', pulse);
 
   const mail = document.querySelector<HTMLAnchorElement>('#mail')!;
   const status = mail.querySelector('span')!;
@@ -98,27 +141,73 @@ const stats = [
     event.preventDefault();
     try {
       await navigator.clipboard.writeText(mail.href.slice(7));
-      status.textContent = '已复制';
+      status.textContent = 'Copied!';
       clearTimeout(timer);
       timer = window.setTimeout(() => status.textContent = '', 1600);
     } catch {
       location.href = mail.href;
     }
   };
+
+  // 只在本次访问第一次看见个人卡片时演示数字变化。
+  const stats = document.querySelector<HTMLElement>('.profile .stats')!;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try {
+      if (sessionStorage.getItem('ctgry-stats-seen')) return;
+      sessionStorage.setItem('ctgry-stats-seen', '1');
+    } catch { return; }
+    const counters = [...stats.querySelectorAll('b')].map(el => ({ el, count: Number(el.textContent) }));
+    const start = performance.now();
+    function tick(now: number) {
+      const t = Math.min(1, Math.max(0, (now - start) / 460));
+      for (const { el, count } of counters) {
+        const value = String(Math.round(count * (1 - (1 - t) ** 3)));
+        if (value !== el.textContent) el.textContent = value;
+      }
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    tick(start);
+  });
+  observer.observe(stats);
 </script>
 <style>
   .extras { display: contents; }
   .tag-panel { position: relative; }
+  .portrait { display: grid; position: relative; }
+  .portrait svg {
+    position: absolute; inset: -7%; width: 114%; height: 114%; fill: none; stroke: var(--accent);
+    stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+    overflow: visible; transform: rotate(-90deg);
+    transition: stroke-dashoffset .34s ease; pointer-events: none;
+  }
+  .author:is(:hover,:focus-visible) svg { stroke-dashoffset: 0; transition-duration: .55s; }
+  #mail :global(svg) { grid-area: 1 / 1; }
+  #mail :global(.i-check), #mail:has(span:not(:empty)) :global(.i-mail) { display: none; }
+  #mail:has(span:not(:empty)) :global(.i-check) { display: block; animation: confirm .26s ease-out; }
+  @keyframes confirm { from { transform: scale(.45); opacity: 0; } }
   #mail { position: relative; }
   #mail span { position: absolute; bottom: 100%; white-space: nowrap; pointer-events: none; }
   #mail span:not(:empty) { padding: 2px 10px; color: var(--card); background: var(--accent); border-radius: 8px; font-size: 14px; }
   .announcement { overflow-wrap: anywhere; }
+  .announcement:has(small) { padding-inline: 15px; }
+  .announcement h2:has(small) { flex-wrap: wrap; gap: 4px 6px; font-size: 17px; }
+  .announcement small { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 500; }
+  .tag-panel h2 { gap: 6px; }
+  @media (min-width: 861px) and (max-width: 1430px) {
+    .tag-panel { padding-inline: 15px; }
+  }
   .count, .more { display: flex; align-items: center; gap: 6px; }
   .count { font-size: 15px; padding: 6px 8px; margin-inline: -8px; border-radius: 7px; cursor: pointer; }
-  .count:hover { color: var(--accent); background: var(--soft); }
+  .count { transition: color .18s, background-color .18s, padding-left .2s; }
+  .count:is(:hover,:focus-visible) { color: var(--accent); background: var(--soft); padding-left: 12px; }
+  .count:is(:hover,:focus-visible) span { color: var(--accent); }
   .count span { margin-left: auto; font-size: 14px; color: var(--muted); }
   summary.count { font-weight: 600; }
   details details a.count { padding-left: 29px; }
+  details details a.count:is(:hover,:focus-visible) { padding-left: 33px; }
   .more { justify-content: center; color: var(--accent); font-size: 14px; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; }
   @media (min-width: 861px) {
     .extras:has(:global(#contents)) { display: flex; flex-direction: column; gap: 18px; position: sticky; top: var(--sidebar-top); transition: top .22s; }

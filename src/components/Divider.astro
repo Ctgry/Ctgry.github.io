@@ -12,7 +12,8 @@ interface Props { wave?: boolean }
   .divider { color: var(--wave); display: flex; flex: 1; align-items: center; min-width: 0; }
   .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: currentColor; }
   .divider:has(svg)::before { flex: .35; }
-  .divider svg { width: min(60%, 195px); animation: draw .92s ease-out; }
+  .divider svg { width: min(60%, 195px); }
+  :global([data-arrival=first]) .divider svg { animation: draw .92s ease-out; }
   @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   @media (hover: hover) {
     .divider:hover path { transform-origin: center; animation: pulse .6s ease-in-out; }

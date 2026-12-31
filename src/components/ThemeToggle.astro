@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 ---
-<button type="button" class="icon-button theme-picker" id="theme" aria-label="切换主题">
+<button type="button" class="icon-button theme-picker" id="theme" aria-label="Toggle theme">
   <Icon name="sun" size={23}/><Icon name="moon" size={23}/>
 </button>
 <script>
@@ -10,10 +10,11 @@ import Icon from './Icon.astro';
   const media = matchMedia('(prefers-color-scheme: dark)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const key = 'ctgry-theme';
+  let active: ViewTransition | undefined;
 
   function apply(theme: string) {
     root.dataset.theme = theme;
-    trigger.title = theme === 'dark' ? '切换至浅色模式' : '切换至深色模式';
+    trigger.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
     trigger.setAttribute('aria-label', trigger.title);
   }
   function sync() {
@@ -22,11 +23,18 @@ import Icon from './Icon.astro';
     apply(saved === 'dark' || saved === 'light' ? saved : media.matches ? 'dark' : 'light');
   }
   trigger.onclick = () => {
+    trigger.classList.add('turned');
+    active?.skipTransition();
     const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(key, next); } catch {}
     if (reduced.matches || !document.startViewTransition) {
       if (!reduced.matches) root.classList.add('theme-fade');
       apply(next);
+      if (!reduced.matches) {
+        const icon = trigger.querySelector(next === 'dark' ? '.i-sun' : '.i-moon');
+        icon?.animate?.([{transform: 'rotate(-150deg) scale(.55)'}, {transform: 'none'}],
+          {duration: 420, easing: 'cubic-bezier(.22,.75,.2,1)'});
+      }
       window.setTimeout(() => root.classList.remove('theme-fade'), 300);
       return;
     }
@@ -36,7 +44,15 @@ import Icon from './Icon.astro';
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     root.style.setProperty('--theme-center', x + 'px ' + y + 'px');
     root.style.setProperty('--theme-radius', Math.ceil(radius) + 'px');
-    document.startViewTransition(() => apply(next));
+    // 旧、新图标都从页面快照中分离，旋转与背景扩散同步。
+    root.classList.add('theme-reveal');
+    const transition = document.startViewTransition(() => apply(next));
+    active = transition;
+    transition.finished.finally(() => {
+      if (transition !== active) return;
+      active = undefined;
+      root.classList.remove('theme-reveal');
+    });
   };
   media.addEventListener('change', sync);
   window.addEventListener('pageshow', sync);
@@ -45,17 +61,27 @@ import Icon from './Icon.astro';
 </script>
 <style is:global>
   @media (prefers-reduced-motion: no-preference) {
-    :root:active-view-transition * { transition: none !important; }
-    ::view-transition-old(root), ::view-transition-new(root) {
+    .theme-reveal * { transition: none !important; }
+    .theme-reveal::view-transition-old(root), .theme-reveal::view-transition-new(root) {
       animation: none;
       mix-blend-mode: normal;
     }
-    ::view-transition-new(root) { animation: reveal-theme .48s cubic-bezier(.45, 0, .22, 1) both; }
+    .theme-reveal::view-transition-new(root) { animation: reveal-theme .48s cubic-bezier(.45, 0, .22, 1) both; }
     @keyframes reveal-theme {
       from { clip-path: circle(0 at var(--theme-center)); }
       to { clip-path: circle(var(--theme-radius) at var(--theme-center)); }
     }
-    #theme .icon { animation: turn-icon .32s ease-out; }
+    .theme-reveal #theme .icon { view-transition-name: theme-icon; }
+    .theme-reveal::view-transition-group(theme-icon) { z-index: 2; }
+    .theme-reveal::view-transition-old(theme-icon) { animation: turn-out .15s ease-in both; }
+    .theme-reveal::view-transition-new(theme-icon) { animation: turn-in .37s .085s cubic-bezier(.23,.8,.2,1) both; }
+    @keyframes turn-out { to { opacity: 0; transform: rotate(75deg) scale(.45); } }
+    @keyframes turn-in {
+      from { opacity: 0; transform: rotate(-155deg) scale(.45); }
+      70% { opacity: 1; transform: rotate(8deg) scale(1.07); }
+      to { opacity: 1; transform: none; }
+    }
+    :root[data-arrival=first] #theme:not(.turned) .icon { animation: turn-icon .32s ease-out; }
     @keyframes turn-icon { from { transform: rotate(-65deg) scale(.75); } }
     .theme-fade :is(body, .card, .topbar), .theme-fade .topbar::before {
       transition: color .25s, background-color .25s, border-color .25s;

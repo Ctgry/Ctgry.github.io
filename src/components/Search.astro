@@ -1,31 +1,81 @@
 ---
 import Icon from './Icon.astro';
 ---
-<div class="search" role="search" aria-label="全站搜索" hidden>
-  <button id="search-open" aria-label="全站搜索" title="全站搜索 (/)" aria-expanded="false" aria-controls="search-panel" aria-keyshortcuts="/">
-    <Icon name="search" size={22}/>
-  </button>
-  <div id="search-panel" inert>
-    <div class="search-box">
-      <Icon name="search" />
-      <input type="search" aria-label="搜索全文" placeholder="搜索站内文章" autocomplete="off" aria-controls="hits"/>
-      <button class="icon-button" aria-label="关闭搜索"><Icon name="close" /></button>
+<div class="search" role="search" aria-label="Search" hidden>
+  <div class="search-box">
+    <button id="search-open" aria-label="Search" title="Search (/)" aria-expanded="false" aria-controls="search-panel search-results" aria-keyshortcuts="/">
+      <Icon name="search" size={22}/>
+    </button>
+    <div id="search-panel" inert>
+      <input type="search" aria-label="Search articles" placeholder="Search articles…" autocomplete="off" aria-controls="hits"/>
+      <button class="icon-button" aria-label="Close search"><Icon name="close" /></button>
     </div>
-    <div class="card results">
+  </div>
+  <div class="card results" id="search-results" inert>
+    <div class="results-content">
       <p role="status"></p>
       <div id="hits"></div>
     </div>
   </div>
 </div>
 <script>
+  import { formatDate, articleCount } from '../lib/format';
   import type { Article } from '../lib/library';
   import { findTag, tagKey } from '../lib/tags';
   const search = document.querySelector<HTMLElement>('.topbar .search')!;
   const panel = document.getElementById('search-panel')!;
   const opener = document.getElementById('search-open')!;
   const input = panel.querySelector('input')!;
-  const status = panel.querySelector('p')!;
+  const results = document.getElementById('search-results')!;
+  const content = results.querySelector<HTMLElement>('.results-content')!;
+  const status = results.querySelector('p')!;
   const hits = document.getElementById('hits')!;
+  const viewport = window.visualViewport;
+  function fitResults() {
+    if (panel.inert) return;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : innerHeight;
+    const available = bottom - results.getBoundingClientRect().top - 78;
+    hits.style.setProperty('--available', Math.max(0, available) + 'px');
+  }
+  viewport?.addEventListener('resize', fitResults);
+  new ResizeObserver(() => {
+    results.style.height = content.offsetHeight + 2 + 'px';
+  }).observe(content);
+
+  function pointTo(link: HTMLElement | null) {
+    hits.classList.toggle('pointing', !!link);
+    if (!link) return;
+    hits.style.setProperty('--y', link.offsetTop + 'px');
+    hits.style.setProperty('--h', link.offsetHeight + 'px');
+  }
+  hits.onpointermove = event => {
+    if (event.pointerType !== 'touch') pointTo((event.target as Element).closest('a'));
+  };
+  hits.onpointerleave = () => pointTo(hits.querySelector('a:focus-visible'));
+  hits.addEventListener('focusin', event => {
+    const link = event.target as HTMLElement;
+    if (link.offsetTop < hits.scrollTop) hits.scrollTop = link.offsetTop;
+    else if (link.offsetTop + link.offsetHeight > hits.scrollTop + hits.clientHeight)
+      hits.scrollTop = link.offsetTop + link.offsetHeight - hits.clientHeight;
+    pointTo(link);
+  });
+  hits.addEventListener('focusout', event => {
+    if (!hits.contains(event.relatedTarget as Node)) pointTo(null);
+  });
+
+  function highlight(parent: HTMLElement, value: string, query: string) {
+    const lower = value.toLowerCase();
+    let start = 0;
+    while (query) {
+      const index = lower.indexOf(query, start);
+      if (index < 0) break;
+      const mark = document.createElement('mark');
+      mark.textContent = value.slice(index, index + query.length);
+      parent.append(value.slice(start, index), mark);
+      start = index + query.length;
+    }
+    parent.append(value.slice(start));
+  }
   let articles: (Article & {text: string})[] = [];
   let loaded = false;
   let loading = false;
@@ -33,18 +83,22 @@ import Icon from './Icon.astro';
     const query = input.value.trim().toLowerCase();
     const key = tagKey(findTag(query)?.name ?? query);
     const matches = articles.filter(item =>
-      [item.title, item.date, item.description, ...item.categories, ...item.tags, item.text]
+      [item.title, item.date, formatDate(item.date), item.description, ...item.categories, ...item.tags, item.text]
         .some(value => value.toLowerCase().includes(query)) ||
         item.tags.some(tag => tagKey(tag) === key));
-    status.textContent = !matches.length ? '没有找到文章，试试其他关键词。' :
-      query ? '找到 ' + matches.length + ' 篇文章' : '最近更新';
+    status.textContent = !matches.length ? 'No results found. Try another keyword.' :
+      query ? articleCount(matches.length) + ' found' : 'Recently Published';
+    pointTo(null);
     hits.replaceChildren();
     for (const item of matches.slice(0, query ? matches.length : 6)) {
       const link = document.createElement('a');
       link.href = item.href;
+      link.lang = 'zh-CN';
       const detail = document.createElement('small');
-      detail.textContent = (item.daily ? '科研日报' : '随笔') + ' · ' + item.date;
-      link.append(detail, item.title);
+      detail.lang = 'en';
+      highlight(detail, (item.daily ? 'Research Daily' : 'Post') + ' · ' + formatDate(item.date), query);
+      link.append(detail);
+      highlight(link, item.title, query);
       hits.append(link);
     }
     hits.scrollTop = 0;
@@ -52,13 +106,15 @@ import Icon from './Icon.astro';
 
   async function openSearch() {
     search.classList.add('open');
-    panel.inert = false;
+    panel.inert = results.inert = false;
+    fitResults();
     opener.setAttribute('aria-expanded', 'true');
     opener.tabIndex = -1;
     input.focus({ preventScroll: true });
     input.select();
     if (loaded || loading) return;
-    status.textContent = '正在加载文章…';
+    status.textContent = 'Loading articles';
+    status.classList.add('loading');
     loading = true;
     try {
       const res = await fetch('/search.json');
@@ -68,8 +124,9 @@ import Icon from './Icon.astro';
       input.oninput = showResults;
       showResults();
     } catch {
-      status.textContent = '搜索暂时不可用，请稍后重试。';
+      status.textContent = 'Search is unavailable. Please try again later.';
     } finally {
+      status.classList.remove('loading');
       loading = false;
     }
   }
@@ -77,7 +134,8 @@ import Icon from './Icon.astro';
     search.classList.remove('open');
     opener.setAttribute('aria-expanded', 'false');
     opener.tabIndex = 0;
-    panel.inert = true;
+    panel.inert = results.inert = true;
+    pointTo(null);
     if (restoreFocus) opener.focus({ preventScroll: true });
   }
   search.hidden = false;
@@ -106,60 +164,101 @@ import Icon from './Icon.astro';
       const next = event.key === 'ArrowDown' ?
         (current === input ? hits.firstElementChild : current?.nextElementSibling) :
         (current === input ? hits.lastElementChild : current?.previousElementSibling);
-      ((next as HTMLElement) ?? input).focus();
+      ((next as HTMLElement) ?? input).focus({ preventScroll: true });
     }
   });
 </script>
 <style>
   .search {
-    position: relative; flex: 1; min-width: 0; display: flex; justify-content: flex-end; align-items: center; height: 44px;
+    --ease: cubic-bezier(.22,.75,.2,1);
+    --extra: 0px;
+    position: relative; flex: 1; min-width: 0; height: 44px;
+  }
+  .search-box {
+    position: absolute; right: 0; width: 44px; height: 44px; border-radius: 999px;
+    display: flex; align-items: center; overflow: clip; border: 1px solid transparent;
+    transition: width .24s .04s var(--ease), right .24s .04s var(--ease),
+      border-color .13s .15s, box-shadow .18s, background-color .12s .15s;
+  }
+  .open .search-box {
+    right: calc(-1 * var(--extra)); width: min(100%, 360px);
+    background: var(--card); border-color: var(--wave); box-shadow: 0 0 0 3px var(--soft);
+    transition: width .32s .05s var(--ease), right .32s .05s var(--ease),
+      border-color .1s, box-shadow .18s, background-color .1s;
   }
   #search-open {
     display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
-    transition: opacity .1s .19s, background-color .18s, color .18s;
+    flex: none; outline-offset: -3px; transition: background-color .18s, color .18s;
   }
-  #search-open:is(:hover,:focus-visible) { background: var(--soft); color: var(--accent); }
-  .open #search-open { opacity: 0; pointer-events: none; transition-delay: 0s; }
+  #search-open :global(svg) { transition: transform .18s; }
+  .search:not(.open) #search-open:is(:hover,:focus-visible) { background: var(--soft); color: var(--accent); }
+  #search-open:hover :global(svg) { transform: scale(1.09); }
+  #search-open:active :global(svg) { transform: scale(.93); }
+  .open #search-open { color: var(--accent); }
   #search-panel {
-    position: absolute; right: 0; top: 0; width: min(100%, 360px);
-    pointer-events: none; opacity: 0; transition: opacity .1s .18s;
+    display: flex; align-items: center; min-width: 0; flex: 1;
+    opacity: 0; transition: opacity .08s;
   }
-  .open #search-panel { pointer-events: auto; opacity: 1; transition-delay: 0s; }
-  .search-box {
-    display: flex; align-items: center; gap: 9px; height: 44px; padding-left: 15px;
-    border: 1px solid var(--wave); border-radius: 999px; background: var(--card);
-    color: var(--accent); box-shadow: 0 0 0 3px var(--soft);
-    width: 44px; margin-left: auto; overflow: clip;
-    transition: width .22s .04s cubic-bezier(.5,0,.8,.45);
-  }
-  .open .search-box { width: 100%; transition: width .28s cubic-bezier(.22,.75,.2,1); }
-  .search-box > :global(*) { opacity: 0; transition: opacity .1s; }
-  .open .search-box > :global(*) { opacity: 1; transition-delay: .1s; }
+  .open #search-panel { opacity: 1; transition: opacity .16s .13s; }
   input { border: none; outline: none; flex: 1; color: var(--ink); background: transparent; min-width: 0; font-size: 16px; }
   input::-webkit-search-cancel-button { display: none; }
-  .icon-button { flex: none; color: var(--muted); border-radius: 50%; outline-offset: -4px; }
-  .icon-button:hover { color: var(--accent); background: var(--soft); }
+  .icon-button {
+    flex: none; color: var(--muted); border-radius: 50%; outline-offset: -4px;
+    transform: rotate(-60deg); transition: transform .14s, color .16s, background-color .16s;
+  }
+  .open .icon-button { transform: rotate(0); transition: transform .24s .07s var(--ease), color .16s, background-color .16s; }
+  .open .icon-button:hover { color: var(--accent); background: var(--soft); transform: rotate(90deg); transition-delay: 0s; }
   .results {
-    position: absolute; top: calc(100% + 12px); right: 0; width: max(100%, 400px);
-    padding: 12px 8px 8px; font-size: 15px; line-height: 1.55; color: var(--ink);
-    box-shadow: 0 10px 30px #051c131a;
-    transform: translateY(-7px); opacity: 0; visibility: hidden;
+    position: absolute; top: calc(100% + 20px); right: 0; width: min(100%, 360px);
+    height: 0; overflow: hidden;
+    font-size: 15px; line-height: 1.55; color: var(--ink); box-shadow: 0 10px 30px #051c131a;
+    transform: translateY(-7px); opacity: 0; visibility: hidden; pointer-events: none;
     transition: opacity .1s, transform .14s, visibility 0s .14s;
   }
-  .open .results { transform: none; opacity: 1; visibility: visible; transition-delay: .1s,.1s,0s; }
+  .open .results {
+    transform: none; opacity: 1; visibility: visible; pointer-events: auto;
+    transition: opacity .16s .17s, transform .21s .17s var(--ease), height .21s var(--ease);
+  }
+  .results-content { padding: 12px 8px 8px; }
   p, #hits :global(small) { color: var(--muted); font-size: 13px; display: block; }
   p { padding: 0 12px 9px; }
-  #hits { overflow: auto; max-height: min(52dvh, 430px); overscroll-behavior: contain; }
-  #hits :global(a) { display: block; border-radius: 9px; padding: 9px 12px; overflow-wrap: anywhere; outline-offset: -2px; }
-  #hits :global(a:is(:hover, :focus)) { background: var(--soft); color: var(--accent); }
-  @media (max-width: 900px) {
-    .results { width: 100%; }
+  .loading::after {
+    content: "•••"; margin-left: 6px; color: var(--accent); letter-spacing: 3px;
+    animation: pulse .7s ease-in-out infinite alternate;
+  }
+  @keyframes pulse { from { opacity: .25; } }
+  #hits {
+    position: relative; overflow: auto; max-height: min(52dvh, 430px, var(--available, 52dvh));
+    overscroll-behavior: contain;
+  }
+  #hits::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: var(--h); background: var(--soft);
+    transform: translateY(var(--y)); opacity: 0; border-radius: 9px; pointer-events: none;
+    transition: opacity .12s;
+  }
+  #hits.pointing::before {
+    opacity: 1; transition: opacity .12s, transform .17s var(--ease), height .17s var(--ease);
+  }
+  #hits :global(a) {
+    position: relative; display: block; border-radius: 9px; padding: 9px 12px;
+    overflow-wrap: anywhere; outline-offset: -2px; animation: hit-in .16s var(--ease);
+  }
+  #hits :global(mark) { background: transparent; color: var(--accent); font-weight: 700; }
+  .open .results-content:has(#hits:empty) p:not(.loading) { animation: hit-in .18s; }
+  @keyframes hit-in { from { opacity: .6; transform: translateY(3px); } }
+  @media (min-width: 661px) and (max-width: 1024px) {
+    .results { left: 0; right: auto; width: 340px; }
+  }
+  @media (min-width: 661px) and (max-width: 760px) {
+    input::placeholder { font-size: 14px; }
   }
   @media (max-width: 860px) {
-    #search-panel { width: 100%; }
+    .results { top: calc(100% + 16px); }
   }
   @media (max-width: 660px) {
-    .results { left: 0; width: calc(100% + 83px); }
-    .search-box { gap: 6px; padding-left: 12px; }
+    /* 覆盖两个 42px 按钮、两处间距及菜单的负外边距。 */
+    .search { --extra: 83px; }
+    .open .search-box { width: calc(100% + var(--extra)); }
+    .results { left: 0; width: calc(100% + var(--extra)); }
   }
 </style>

@@ -1,4 +1,5 @@
 ---
+import { formatDate } from '../lib/format';
 import DailyTitle from './DailyTitle.astro';
 import Icon from './Icon.astro';
 import { filterUrl, type Article } from '../lib/library';
@@ -9,14 +10,24 @@ const { date, title, description, href, categories, tags } = item;
 ---
 <article id={archive ? 'issue-' + date : undefined} class="card entry" data-date={date} data-tags={archive ? JSON.stringify(tags) : undefined}
   data-categories={archive ? JSON.stringify(categories) : undefined}>
-  {archive && <time datetime={date}><Icon name="date" size={16} />{date}</time>}
-  <Heading><a class="entry-link" href={href}>{item.daily ? <DailyTitle title={title} /> : title}</a></Heading>
-  {!archive && <time datetime={date}>{date}</time>}
-  {description && <p>{description}</p>}
-  <div class="entry-bottom">
-    <div class="chips">
+  {archive && <time datetime={date}><Icon name="date" size={16} />{formatDate(date)}</time>}
+  <Heading lang="zh-CN"><a class="entry-link" href={href}>{item.daily ? <DailyTitle title={title} /> : title}</a></Heading>
+  {!archive && <time datetime={date}>{formatDate(date)}</time>}
+  {description && <p lang="zh-CN">{description}</p>}
+  {tags.length > 0 &&
+    <div class="chips" lang="zh-CN">
       {tags.map(tag => <a href={filterUrl('tag', tag)}>{tag}</a>)}
     </div>
-    <span class="read" aria-hidden="true">阅读全文 <Icon name="arrow" size={17}/></span>
-  </div>
+  }
 </article>
+<script>
+  const light = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  for (const card of document.querySelectorAll<HTMLElement>('.entry')) {
+    card.addEventListener('pointermove', event => {
+      if (!light.matches || event.pointerType === 'touch') return;
+      const bounds = card.getBoundingClientRect();
+      card.style.setProperty('--light-x', event.clientX - bounds.left + 'px');
+      card.style.setProperty('--light-y', event.clientY - bounds.top + 'px');
+    });
+  }
+</script>

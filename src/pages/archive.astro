@@ -3,74 +3,75 @@ import Layout from '../layouts/Layout.astro';
 import Divider from '../components/Divider.astro';
 import Icon from '../components/Icon.astro';
 import TagCloud from '../components/TagCloud.astro';
+import { formatShortDate, monthName, articleCount } from '../lib/format';
 import { library } from '../lib/library';
 
 const { all, years, tags, categories, tagCounts, categoryCounts } = await library();
 ---
-<Layout title="文章归档" description="按时间、分类或标签浏览随笔和科研日报。" active="归档">
-  <div class="section-heading"><h1><Icon name="date" size={26}/>文章归档</h1><Divider /></div>
+<Layout title="Archives" description="Browse articles by date, category or tag." active="Archives">
+  <div class="section-heading"><h1><Icon name="date" size={26}/>Archives</h1><Divider /></div>
   <div class="card archive">
-    <nav id="archive-nav" aria-label="归档方式">
-      <a href="#time"><Icon name="clock" size={18}/>时间归档</a>
-      <a href="#categories"><Icon name="folder" size={18}/>分类</a>
-      <a href="#tags"><Icon name="tag" size={18}/>标签</a>
+    <nav id="archive-nav" aria-label="Browse archives">
+      <a href="#time"><Icon name="clock" size={18}/>Timeline</a>
+      <a href="#categories"><Icon name="folder" size={18}/>Categories</a>
+      <a href="#tags"><Icon name="tag" size={18}/>Tags</a>
     </nav>
-    <section id="categories" aria-label="日报分类">
+    <section id="categories" aria-label="Research Daily categories">
       {categories.map(name => <a href={'#categories/' + encodeURIComponent(name)} data-name={name}>
-        <Icon name="folder" size={22}/><strong>{name}</strong><small>{categoryCounts.get(name)} 篇</small>
+        <Icon name="folder" size={22}/><strong lang="zh-CN">{name}</strong><small>{articleCount(categoryCounts.get(name)!)}</small>
       </a>)}
-      {!categories.length && <p>暂无分类</p>}
+      {!categories.length && <p>No categories yet.</p>}
     </section>
-    <section id="tags" aria-label="标签索引">
+    <section id="tags" aria-label="Tag index">
       <TagCloud tags={tags} counts={tagCounts}>
-        <label><Icon name="search" size={18}/><input type="search" placeholder="搜索标签" aria-label="搜索标签"/></label>
-        <select aria-label="标签排序"><option value="count">按频率</option><option value="name">按名称</option></select>
+        <label><Icon name="search" size={18}/><input type="search" placeholder="Search tags…" aria-label="Search tags"/></label>
+        <select aria-label="Sort tags"><option value="count">By frequency</option><option value="name">By name</option></select>
       </TagCloud>
-      <p id="no-tag" role="status" hidden>没有匹配的标签</p>
+      <p id="no-tag" role="status" hidden>No matching tags.</p>
     </section>
     <div id="summary" hidden>
       <strong role="status"></strong>
-      <a href="#time">清除筛选 <Icon name="close" size={16}/></a>
+      <a href="#time">Clear filters <Icon name="close" size={16}/></a>
     </div>
     <div id="time">
-      <div class="tools" id="scope" role="group" aria-label="文章类型">
-        <button data-type="all" aria-pressed="true">全部</button>
-        <button data-type="note" aria-pressed="false">随笔</button>
-        <button data-type="daily" aria-pressed="false">日报</button>
-        <span role="status">共 {all.length} 篇</span>
+      <div class="tools" id="scope" role="group" aria-label="Article type">
+        <button data-type="all" aria-pressed="true">All</button>
+        <button data-type="note" aria-pressed="false">Posts</button>
+        <button data-type="daily" aria-pressed="false">Daily</button>
+        <span role="status">{articleCount(all.length)}</span>
       </div>
       {[...years].map(([year, months]) => (
         <section class="timeline">
-          <h2>{year} 年</h2>
+          <h2>{year}</h2>
           {[...months].map(([month, items]) => (
             <section class="month" id={month}>
-              <h3>{Number(month.slice(5))} 月</h3>
+              <h3>{monthName(month)}</h3>
               {items.map(item => <a class="row" href={item.href} data-type={item.daily ? 'daily' : 'note'}
                 data-tags={JSON.stringify(item.tags)} data-categories={JSON.stringify(item.categories)}>
-                <time datetime={item.date}>{item.date.slice(5)}</time>
-                <span class:list={['kind', {note: !item.daily}]}>{item.daily ? '日报' : '随笔'}</span>
-                <span>{item.title}</span>
+                <time datetime={item.date}>{formatShortDate(item.date)}</time>
+                <span class:list={['kind', {note: !item.daily}]}>{item.daily ? 'Daily' : 'Post'}</span>
+                <span lang="zh-CN">{item.title}</span>
               </a>)}
             </section>
           ))}
         </section>
       ))}
-      <p class="empty" hidden={!!all.length}>暂无文章</p>
+      <p class="empty" hidden={!!all.length}>No articles yet.</p>
     </div>
   </div>
 </Layout>
 <script>
+  import { articleCount } from '../lib/format';
   import { tagKey, findTag } from '../lib/tags';
+  import { changeResults } from '../lib/resultsMotion';
   const nav = document.getElementById('archive-nav')!;
-  // 顶部和正文快捷链接不应覆盖网址里的归档筛选条件。
-  document.querySelectorAll<HTMLAnchorElement>('#to-top, .skip').forEach(link => {
-    link.onclick = event => {
-      event.preventDefault();
-      const target = document.querySelector<HTMLElement>(link.hash)!;
-      target.tabIndex = -1;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView();
-    };
+  // 跳到正文时保留归档筛选条件。回顶由全站布局处理。
+  document.querySelector('.skip')?.addEventListener('click', event => {
+    event.preventDefault();
+    const target = document.getElementById('main')!;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
   });
   const tags = document.getElementById('tags')!;
   const categories = document.getElementById('categories')!;
@@ -93,13 +94,13 @@ const { all, years, tags, categories, tagCounts, categoryCounts } = await librar
     }
     document.getElementById('no-tag')!.hidden = labels.some(a => !a.hidden);
   }
-  input.oninput = search;
-  sort.onchange = () => {
+  input.oninput = () => changeResults(cloud, search);
+  sort.onchange = () => changeResults(cloud, () => {
     const byName = (a: HTMLAnchorElement, b: HTMLAnchorElement) =>
       a.dataset.name!.localeCompare(b.dataset.name!, 'zh-CN');
     cloud.replaceChildren(...[...labels].sort(sort.value === 'name' ? byName :
       (a,b) => Number(b.dataset.count) - Number(a.dataset.count)));
-  };
+  });
   scope.querySelectorAll('button').forEach(button => button.onclick = () => {
     location.hash = button.dataset.type === 'all' ? 'time' : 'time/' + button.dataset.type;
   });
@@ -138,15 +139,15 @@ const { all, years, tags, categories, tagCounts, categoryCounts } = await librar
     timeline.querySelectorAll<HTMLElement>('.month,.timeline').forEach(group =>
       group.hidden = !group.querySelector('.row:not([hidden])'));
     timeline.querySelector<HTMLElement>('.empty')!.hidden = count > 0;
-    scope.querySelector('span')!.textContent = '共 ' + count + ' 篇';
-    summary.querySelector('strong')!.textContent = value + ' · ' + count + ' 篇';
+    scope.querySelector('span')!.textContent = articleCount(count);
+    summary.querySelector('strong')!.textContent = value + ' · ' + articleCount(count);
     summary.querySelector('a')!.href = '#' + mode;
     const month = document.getElementById(key);
     if (month?.classList.contains('month')) month.scrollIntoView();
     else if (selected && summary.getBoundingClientRect().top > innerHeight * .75) summary.scrollIntoView();
     else if (!encoded && ['time','categories','tags'].includes(key)) window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', show);
+  window.addEventListener('hashchange', () => changeResults(timeline, show));
   show();
 </script>
 <style>
@@ -157,7 +158,7 @@ const { all, years, tags, categories, tagCounts, categoryCounts } = await librar
   #archive-nav a:is([aria-current],:hover) { color: var(--accent); border-color: currentColor; }
   #archive-nav a[aria-current] { font-weight: 650; }
   #categories, #tags, #time { scroll-margin-top: 200px; }
-  #categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px),1fr)); gap: 14px; }
+  #categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 203px),1fr)); gap: 14px; }
   #categories a { padding: 15px; border-radius: 12px; border: 1px solid var(--rule); }
   #categories a:is(:hover,[aria-current]) { background: var(--soft); border-color: var(--wave); }
   small, .tools span { margin-left: auto; color: var(--muted); font-size: 14px; }
@@ -191,6 +192,15 @@ const { all, years, tags, categories, tagCounts, categoryCounts } = await librar
     .row { grid-template-columns: auto 1fr; justify-items: start; gap: 6px 10px; padding: 11px 0; }
     .row span:last-child { grid-column: 1 / -1; }
     select, label { padding-inline: 7px; }
+  }
+  @media (max-width: 410px) {
+    #archive-nav a { font-size: 14px; gap: 4px; }
+    #scope { font-size: 14px; gap: 4px; }
+    #scope button { padding-inline: 6px; }
+  }
+  @media (max-width: 360px) {
+    #archive-nav :global(.icon) { display: none; }
+    #scope { flex-wrap: wrap; }
   }
   @media (scripting: none) {
     .tools { display: none; }

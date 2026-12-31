@@ -1,0 +1,126 @@
+---
+import '../styles/motion.css';
+---
+<!-- 捕获新页面前先解析出正文和侧栏，避免只拍到空白页头。 -->
+<link rel="expect" href="#page-end" blocking="render" />
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const narrow = matchMedia('(max-width: 860px)');
+    const kind = performance.getEntriesByType('navigation')[0]?.type;
+    const internal = document.referrer && new URL(document.referrer).origin === location.origin;
+    const visible = el => {
+      const box = el.getBoundingClientRect();
+      return box.height && box.top < innerHeight && box.bottom > 0;
+    };
+
+    // 直接访问才播放首屏错峰动画。用实际位置筛选，隐藏卡片不会在滚动时补播。
+    if (!location.hash && kind !== 'back_forward' && !reduced.matches) {
+      if (kind === 'reload') root.dataset.arrival = 'refresh';
+      else if (!internal) root.dataset.arrival = 'first';
+    }
+    function enter() {
+      document.removeEventListener('DOMContentLoaded', enter);
+      window.removeEventListener('pagereveal', enter);
+      const mode = root.dataset.arrival;
+      if (!mode || reduced.matches || !Element.prototype.animate) return;
+      if (mode === 'refresh') {
+        document.querySelector('.columns').animate([{ opacity: .35 }, { opacity: 1 }], 250);
+        return;
+      }
+      const rise = (el, delay, y) => {
+        if (!el || !visible(el)) return;
+        el.animate([{opacity: 0, translate: '0 ' + y + 'px'}, {opacity: 1, translate: 'none'}], {
+          id: 'arrival', delay, duration: narrow.matches ? 330 : 400,
+          easing: 'cubic-bezier(.2,.75,.22,1)', fill: 'backwards'
+        });
+      };
+      rise(document.querySelector('.topbar'), 0, 0);
+      let panel = 0;
+      for (const el of document.querySelectorAll('aside .card')) {
+        if (el.getBoundingClientRect().top >= innerHeight) break;
+        if (visible(el)) rise(el, 60 + Math.min(panel++, 3) * 55, 10);
+      }
+      let index = 0;
+      for (const el of document.querySelectorAll('main .section-heading, main .year, main .entry:not([hidden]), main > :is(.card, .empty, .lead, #filters, #back), main .topics')) {
+        if (el.getBoundingClientRect().top >= innerHeight) break;
+        if (visible(el)) rise(el, 95 + Math.min(index++, 4) * 50, narrow.matches ? 8 : 14);
+      }
+    }
+    // 有些浏览器会先绘制页面再运行模块，在最早可用的时机启动，避免首帧闪烁。
+    window.addEventListener('pagereveal', enter);
+    document.addEventListener('DOMContentLoaded', enter);
+
+    // 页面沿用浏览器原生导航，只有快照期间才给元素命名，不干扰主题切换。
+    let cleanup;
+    function capture(transition, url, outgoing) {
+      if (!transition) return;
+      cleanup?.();
+      if (!url || reduced.matches) {
+        transition.skipTransition();
+        return;
+      }
+      const other = new URL(url);
+      // 只在目标需要直接定位时跳过。离开已定位的文章仍可播放上下篇切换。
+      const hash = outgoing ? other.hash : location.hash;
+      if (other.origin !== location.origin || (hash && !hash.startsWith('#issue-'))) {
+        transition.skipTransition();
+        return;
+      }
+      delete root.dataset.arrival;
+      for (const animation of document.getAnimations()) {
+        if (animation.id === 'arrival') animation.finish();
+      }
+      let route = 'page';
+      const article = document.querySelector('article.reader > h1');
+      const link = [...document.querySelectorAll('main .entry-link')].find(a => a.pathname === other.pathname);
+      const sibling = [...document.querySelectorAll('.siblings a:not(.all)')].find(a => a.pathname === other.pathname);
+      const fromList = /^\/(?:daily|notes)\.html$|^\/$/.test(other.pathname);
+      let frame, title, copy;
+      if (sibling) {
+        route = sibling.classList.contains('newer') === outgoing ? 'next' : 'previous';
+      } else if (link || (article && fromList)) {
+        title = link ? link.parentElement : article;
+        if (visible(title)) {
+          route = !!link === outgoing ? 'open' : 'close';
+          const box = title.closest('article').getBoundingClientRect();
+          // 外层保留标题的完整占位，内层只用一行的高度作为缩放基准。
+          // 换行时其余文字随快照一起移动，不把整行拉长到两行高。
+          copy = link || title.querySelector('.story-copy');
+          title.style.height = getComputedStyle(title).height;
+          copy.classList.add('story-title');
+          // 只让轮廓随标题移动，避免空白卡片盖住正文或拉伸长文章。
+          frame = document.createElement('div');
+          frame.className = 'story-frame';
+          Object.assign(frame.style, {
+            left: box.left + 'px', top: box.top + 'px', width: box.width + 'px',
+            height: Math.min(box.height, innerHeight - box.top + 20) + 'px'
+          });
+          document.body.append(frame);
+        }
+      }
+      root.dataset.route = route;
+      // 同一高度的边栏原位交叉淡化。滚动位置不同或边栏移到页底时不跨屏插值。
+      root.dataset.rail = !narrow.matches && scrollY === 0 ? 'fixed' : outgoing ? 'out' : 'in';
+      const clear = () => {
+        if (cleanup !== clear) return;
+        delete root.dataset.route;
+        delete root.dataset.rail;
+        copy?.classList.remove('story-title');
+        if (copy) title.style.removeProperty('height');
+        frame?.remove();
+        cleanup = null;
+      };
+      cleanup = clear;
+      transition.finished.then(clear, clear);
+    }
+    window.addEventListener('pageswap', event => {
+      capture(event.viewTransition, event.activation?.entry?.url, true);
+    });
+    window.addEventListener('pagereveal', event => {
+      cleanup?.();
+      capture(event.viewTransition, window.navigation?.activation?.from?.url || document.referrer, false);
+    });
+  })();
+</script>

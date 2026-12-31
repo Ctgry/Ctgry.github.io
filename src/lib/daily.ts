@@ -33,7 +33,3 @@ export async function publishedIssues() {
 export function issueUrl(issue: Issue) {
   return `/daily/${issue.id}.html`;
 }
-
-export function weekday(date: string) {
-  return new Date(date).toLocaleDateString('zh-CN', { weekday: 'short', timeZone: 'UTC' });
-}

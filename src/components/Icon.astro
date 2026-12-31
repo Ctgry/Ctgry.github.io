@@ -22,7 +22,8 @@ const paths = {
   list: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
   book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14',
   idea: 'M9 18h6c0-4 4-4 4-9a7 7 0 1 0-14 0c0 5 4 5 4 9m1 3h4',
-  rss: 'M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10m-7-1a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  rss: 'M7 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  check: 'M4 12l5 5L20 6',
   user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   moon: 'M21 14A9 9 0 1 1 10 3a8 8 0 0 0 11 11Z',
   sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
@@ -32,4 +33,5 @@ const { name, size = 20 } = Astro.props;
 ---
 <svg class={'icon i-' + name} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d={paths[name]} />
+  {name === 'rss' && <><path d="M4 10a10 10 0 0 1 10 10"/><path d="M4 4a16 16 0 0 1 16 16"/></>}
 </svg>

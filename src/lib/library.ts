@@ -46,7 +46,6 @@ async function loadLibrary() {
   const categories = byFrequency(categoryCounts);
   const years = new Map<string, Map<string, Article[]>>();
   let words = 0;
-  let updated = '';
   for (const entry of all) {
     const item = article(entry);
     const year = item.date.slice(0, 4);
@@ -55,11 +54,9 @@ async function loadLibrary() {
     const months = years.get(year)!;
     if (!months.has(month)) months.set(month, []);
     months.get(month)!.push(item);
-    if (item.date > updated) updated = item.date;
-    if (entry.data.updated && entry.data.updated > updated) updated = entry.data.updated;
     words += wordCount(entry);
   }
-  return { all, issues, posts, tags, categories, tagCounts, categoryCounts, years, words, updated };
+  return { all, issues, posts, tags, categories, tagCounts, categoryCounts, years, words };
 }
 
 export function filterUrl(field: 'category' | 'tag', name: string) {

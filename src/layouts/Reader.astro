@@ -1,6 +1,7 @@
 ---
 import type { MarkdownHeading } from 'astro';
-import { weekday, type Issue } from '../lib/daily';
+import { formatDate } from '../lib/format';
+import type { Issue } from '../lib/daily';
 import type { Post } from '../lib/posts';
 import Layout from './Layout.astro';
 import Divider from '../components/Divider.astro';
@@ -15,38 +16,41 @@ const { title, description, daily, date, categories, tags } = article(entry);
 const words = wordCount(entry);
 const minutes = Math.max(1, Math.round(words / (daily ? 300 : 400)));
 const { updated } = entry.data;
-const label = daily ? '科研日报' : '随笔';
+const label = daily ? 'Research Daily' : 'Posts';
 const list = daily ? '/daily.html' : '/notes.html';
-const unit = daily ? '期' : '篇';
 ---
-<Layout title={daily ? title + ' · 科研日报' : title} description={description} active={label}>
+<Layout title={daily ? title + ' · Research Daily' : title} description={description} active={label}>
   <Contents slot="sidebar" headings={headings} />
   <div class="progress" aria-hidden="true"></div>
-  <a id="back" href={list} data-date={date}><Icon name="back" size={18}/><span>返回{label}</span></a>
+  <a id="back" href={list} data-date={date}><Icon name="back" size={18}/>Back</a>
   <article class="card reader">
-    <h1>{daily ? <DailyTitle title={title}/> : title}</h1>
+    <h1 lang="zh-CN"><span class="story-copy">{daily ? <DailyTitle title={title}/> : title}</span></h1>
     <div class="meta">
-      <time datetime={date}><Icon name="date" size={16}/>{date}{daily && <span>· {weekday(date)}</span>}</time>
-      <div><Icon name="text" size={16}/>{words.toLocaleString('zh-CN')} 字</div>
-      <div><Icon name="clock" size={16}/>约 {minutes} 分钟</div>
-      <div title="本文阅读量"><Icon name="eye" size={16}/>阅读 <span id="busuanzi_value_page_pv">—</span></div>
-      {updated && updated > date && <time datetime={updated}><Icon name="update" size={16}/>{updated} 修订</time>}
-      {categories.length > 0 && <div class="reader-categories"><Icon name="folder" size={16}/>
-        {categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}
-      </div>}
+      <div class="meta-row">
+        <time datetime={date}><Icon name="date" size={16}/>Created {formatDate(date)}</time>
+        {updated && updated > date && <time datetime={updated}><Icon name="update" size={16}/>Updated {formatDate(updated)}</time>}
+        {categories.length > 0 && <div class="reader-categories" lang="zh-CN"><Icon name="folder" size={16}/>
+          {categories.map(name => <a href={filterUrl('category', name)}>{name}</a>)}
+        </div>}
+      </div>
+      <div class="meta-row">
+        <span><Icon name="text" size={16}/>{words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}</span>
+        <span><Icon name="clock" size={16}/>{minutes} min</span>
+        <span><Icon name="eye" size={16}/><span id="busuanzi_value_page_pv">—</span><span id="view-unit">views</span></span>
+      </div>
     </div>
     <Divider wave={daily} />
-    <div class="prose" data-daily={daily || undefined}><slot /></div>
-    {tags.length > 0 && <div class="chips">{tags.map(name => <a href={filterUrl('tag', name)}>{name}</a>)}</div>}
+    <div lang="zh-CN" class="prose" data-daily={daily || undefined}><slot /></div>
+    {tags.length > 0 && <div class="chips" lang="zh-CN">{tags.map(name => <a href={filterUrl('tag', name)}>{name}</a>)}</div>}
   </article>
-  <nav class="siblings" aria-label="相邻文章">
+  <nav class="siblings" aria-label="Article navigation">
     {older && <a class="card panel" href={older.href}>
-      <span><Icon name="back" size={17}/> 上一{unit}</span>{older.title}
+      <span><Icon name="back" size={17}/> Previous</span><div lang="zh-CN">{older.title}</div>
     </a>}
     {newer && <a class="card panel newer" href={newer.href}>
-      <span>下一{unit} <Icon name="arrow" size={17}/></span>{newer.title}
+      <span>Next <Icon name="arrow" size={17}/></span><div lang="zh-CN">{newer.title}</div>
     </a>}
-    {(!newer || !older) && <a class="card panel all" href={list}>全部{daily ? '日报' : '随笔'} <Icon name="arrow" size={17}/></a>}
+    {(!newer || !older) && <a class="card panel all" href={list}>View All <Icon name="arrow" size={17}/></a>}
   </nav>
   <template id="heading-icons">
     <Icon name="pulse" size={23}/><Icon name="book" size={23}/><Icon name="idea" size={23}/>
@@ -54,12 +58,26 @@ const unit = daily ? '期' : '篇';
 </Layout>
 <script>
   const back = document.querySelector<HTMLAnchorElement>('#back')!;
+  // 同一标签页从列表进入时，优先恢复该条历史记录的筛选条件和滚动位置。
+  const historyNav = window.navigation;
+  const previous = historyNav?.currentEntry && historyNav.entries()[historyNav.currentEntry.index - 1];
+  if (previous?.url && previous.url === document.referrer) {
+    const source = new URL(previous.url);
+    if (source.origin === location.origin && (source.pathname === '/' || source.pathname === back.pathname)) {
+      if (source.pathname === '/') back.href = source.href;
+      back.addEventListener('click', event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!historyNav.currentEntry || historyNav.entries()[historyNav.currentEntry.index - 1]?.key !== previous.key) return;
+        event.preventDefault();
+        history.back();
+      });
+    }
+  }
   if (back.pathname === '/daily.html' && document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin === location.origin && from.pathname === '/daily.html' && from.search) {
       from.hash = 'issue-' + back.dataset.date;
       back.href = from.href;
-      back.querySelector('span')!.textContent = '返回筛选结果';
     }
   }
   // 日报用单独一段粗体作小标题。区分论文信息行和段落内的强调文字。

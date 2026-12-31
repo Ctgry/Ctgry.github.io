@@ -1,36 +1,103 @@
 ---
 import Icon from './Icon.astro';
-interface Props { count: number; words: number; updated: string }
-const { count, words, updated } = Astro.props;
-const launch = '2026-12-29';
+import { builtAt, site } from '../lib/site';
+interface Props { count: number; words: number }
+const { count, words } = Astro.props;
 ---
 <section class="card panel">
-  <h2><Icon name="info"/>网站信息</h2>
+  <h2><Icon name="info"/>Website Info</h2>
   <dl>
-    <dt><Icon name="note" size={16}/>文章总数</dt><dd>{count} 篇</dd>
-    <dt><Icon name="text" size={16}/>全站字数</dt><dd>{words.toLocaleString('zh-CN')} 字</dd>
-    <dt><Icon name="clock" size={16}/>建站天数</dt><dd id="site-days" data-launch={launch}>—</dd>
-    <dt><Icon name="user" size={16}/>访客数</dt><dd id="busuanzi_value_site_uv">—</dd>
-    <dt><Icon name="eye" size={16}/>访问量</dt><dd id="busuanzi_value_site_pv">—</dd>
-    <dt><Icon name="update" size={16}/>最后更新</dt><dd>{updated || '—'}</dd>
+    <dt><Icon name="note" size={16}/>Total Articles</dt><dd>{count.toLocaleString('en-US')}</dd>
+    <dt><Icon name="text" size={16}/>Word Count</dt><dd>{words.toLocaleString('en-US')}</dd>
+    <dt><Icon name="clock" size={16}/>Days Online</dt><dd id="site-days" data-launch={site.launchDate}>—</dd>
+    <dt><Icon name="user" size={16}/>Visitors</dt><dd id="busuanzi_value_site_uv">—</dd>
+    <dt><Icon name="eye" size={16}/>Page Views</dt><dd id="busuanzi_value_site_pv">—</dd>
+    <dt><Icon name="update" size={16}/>Last Updated</dt><dd id="last-updated" data-updated={builtAt}>—</dd>
   </dl>
 </section>
 <script>
+  import { relativeTime } from '../lib/format';
+
   const days = document.getElementById('site-days')!;
   const start = Date.parse(days.dataset.launch + 'T00:00:00+08:00');
-  days.textContent = Math.max(0, Math.floor((Date.now() - start) / 86400000) + 1) + ' 天';
+  const last = document.getElementById('last-updated')!;
+  const timestamp = Date.parse(last.dataset.updated!);
+  let timer: number;
+  function refreshTime() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    const now = Date.now();
+    const day = 86400000;
+    days.textContent = Math.max(0, Math.floor((now - start) / day) + 1).toLocaleString('en-US');
+    let delay = day - ((now - start) % day);
+    if (Number.isFinite(timestamp)) {
+      const { text, next } = relativeTime(now - timestamp);
+      last.textContent = text;
+      delay = Math.min(delay, next);
+    }
+    timer = window.setTimeout(refreshTime, delay);
+  }
+  document.addEventListener('visibilitychange', refreshTime);
+  window.addEventListener('pageshow', refreshTime);
+  refreshTime();
 
   // 统计接口使用来源网址区分文章，带用户输入的搜索链接不发送。
   if (import.meta.env.PROD && location.origin === 'https://ctgry.github.io' &&
       !new URLSearchParams(location.search).has('q')) {
+    const counters = document.querySelectorAll<HTMLElement>('[id^="busuanzi_value_"]');
+    function stopWaiting() {
+      counters.forEach(el => {
+        el.classList.remove('count-loading');
+        el.removeAttribute('aria-busy');
+      });
+      observer.disconnect();
+    }
+    const timer = window.setTimeout(stopWaiting, 12000);
+    const observer = new MutationObserver(records => {
+      for (const { target } of records) {
+        const el = target as HTMLElement;
+        if (!/\d/.test(el.textContent ?? '')) continue;
+        if (el.id === 'busuanzi_value_page_pv') {
+          document.getElementById('view-unit')!.textContent = el.textContent?.trim() === '1' ? 'view' : 'views';
+        }
+        el.classList.remove('count-loading');
+        el.removeAttribute('aria-busy');
+        el.classList.add('count-ready');
+      }
+      if (!document.querySelector('[aria-busy].count-loading')) {
+        observer.disconnect();
+        clearTimeout(timer);
+      }
+    });
+    counters.forEach(el => {
+      el.classList.add('count-loading');
+      el.setAttribute('aria-busy', 'true');
+      observer.observe(el, {childList: true});
+    });
     const script = document.createElement('script');
+    script.onerror = () => {
+      clearTimeout(timer);
+      stopWaiting();
+    };
     script.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
     script.async = true;
     document.head.append(script);
   }
 </script>
 <style>
-  dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 14px; margin: 14px 0 0; }
+  dt :global(.icon) { color: var(--muted); transition: color .2s; }
+  dt:hover :global(.icon), dt:has(+ dd:hover) :global(.icon) { color: var(--accent); }
+  :global(.count-loading) { position: relative; color: transparent; min-width: 1em; }
+  :global(.count-loading)::after {
+    content: ""; position: absolute; right: 0; top: 50%; margin-top: -.48em; box-sizing: border-box;
+    width: .96em; height: .96em; border: 2px solid var(--rule); border-top-color: var(--accent);
+    border-radius: 50%; animation: counting .8s linear infinite;
+  }
+  :global(.count-ready) { animation: count-ready .26s ease-out; }
+  @keyframes counting { to { transform: rotate(360deg); } }
+  @keyframes count-ready { from { opacity: 0; } }
+  dl { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 8px 6px; font-size: 14px; margin: 14px 0 0; }
   dt { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+  #last-updated { text-wrap: balance; }
   dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 </style>

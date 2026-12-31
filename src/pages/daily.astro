@@ -5,53 +5,56 @@ import Icon from '../components/Icon.astro';
 import Entry from '../components/Entry.astro';
 import { article, library } from '../lib/library';
 import { findTag } from '../lib/tags';
+import Intro, { compiledContent } from '../data/daily-intro.md';
 
-const description = '脑电与脑机接口领域的论文阅读笔记。';
+const description = (await compiledContent()).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const { issues, categories, tags } = await library();
 const groups = new Map<string, string[]>();
 for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
-  const group = findTag(tag)?.group ?? '其他';
+  const group = findTag(tag)?.group ?? 'Other';
   if (!groups.has(group)) groups.set(group, []);
   groups.get(group)!.push(tag);
 }
 ---
-<Layout title="科研日报" description={description} active="科研日报">
-  <div class="section-heading"><h1><Icon name="pulse" size={28}/>科研日报</h1><Divider wave /></div>
-  <p class="lead">{description}</p>
+<Layout title="Research Daily" description={description || 'Research Daily'} active="Research Daily">
+  <div class="section-heading"><h1><Icon name="pulse" size={28}/>Research Daily</h1><Divider wave /></div>
+  {description && <div lang="zh-CN" class="lead"><Intro /></div>}
   {issues.length ? (
     <>
-      <form id="filters" role="search" hidden>
+      <form id="filters" role="search">
         <label><Icon name="search" size={18} />
-          <input type="search" name="q" aria-label="搜索日报" placeholder="搜索日报" />
+          <input type="search" name="q" aria-label="Search Research Daily" placeholder="Search…" />
         </label>
-        <select name="category" aria-label="按分类筛选">
-          <option value="">全部分类</option>
-          {categories.map(name => <option>{name}</option>)}
+        <select name="category" aria-label="Filter by category">
+          <option value="">All Categories</option>
+          {categories.map(name => <option lang="zh-CN">{name}</option>)}
         </select>
-        <select name="tag" aria-label="按标签筛选">
-          <option value="">全部标签</option>
+        <select name="tag" aria-label="Filter by tag">
+          <option value="">All Tags</option>
           {[...groups].map(([group, names]) => (
-            <optgroup label={group}>{names.map(name => <option>{name}</option>)}</optgroup>
+            <optgroup label={group}>{names.map(name => <option lang="zh-CN">{name}</option>)}</optgroup>
           ))}
         </select>
         <div class="date-field">
-          <input type="date" name="date" aria-label="按日期筛选" min={issues.at(-1)!.id} max={issues[0].id}/>
-          <span aria-hidden="true"><Icon name="date" size={18}/>日期</span>
+          <input type="date" name="date" aria-label="Filter by date" min={issues.at(-1)!.id} max={issues[0].id}/>
+          <span aria-hidden="true"><Icon name="date" size={18}/>Date</span>
         </div>
         <div class="result" hidden>
-          <span role="status"></span><button type="reset">清除筛选</button>
+          <span role="status"></span><button type="reset">Clear filters</button>
         </div>
       </form>
-      <section aria-label="日报列表" id="issues">
+      <section aria-label="Research Daily articles" id="issues">
         {issues.map(issue => <Entry item={article(issue)} archive />)}
       </section>
-      <nav id="pages" aria-label="日报分页"></nav>
+      <nav id="pages" aria-label="Research Daily pages"></nav>
     </>
-  ) : <p class="empty">还没有发布日报。</p>}
+  ) : <p class="empty">No articles yet.</p>}
 </Layout>
 
 <script>
+  import { formatDate, articleCount } from '../lib/format';
   import { findTag, tagKey } from '../lib/tags';
+  import { changeResults } from '../lib/resultsMotion';
   const form = document.querySelector<HTMLFormElement>('#filters');
   if (form) {
     const search = form.querySelector('input')!;
@@ -67,7 +70,7 @@ for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
       const [, m, d] = day.split('-');
       const tags: string[] = JSON.parse(row.dataset.tags!);
       const categories: string[] = JSON.parse(row.dataset.categories!);
-      const text = [day, Number(m) + '月' + Number(d) + '日', row.querySelector('.entry-link')!.textContent,
+      const text = [day, formatDate(day), Number(m) + '月' + Number(d) + '日', row.querySelector('.entry-link')!.textContent,
         row.querySelector('p')?.textContent, ...tags, ...categories].join(' ').toLowerCase();
       return { row, day, text, categories, tags };
     });
@@ -85,7 +88,7 @@ for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
       const visible = new Set(matches.slice((page - 1) * size, page * size));
       for (const item of rows) item.row.hidden = !visible.has(item);
       result.hidden = !fields.some(field => field.value);
-      result.querySelector('span')!.textContent = matches.length ? '找到 ' + matches.length + ' 期' : '没有找到符合条件的日报';
+      result.querySelector('span')!.textContent = matches.length ? articleCount(matches.length) + ' found' : 'No matching articles.';
       const url = new URL(location.href);
       date.parentElement!.classList.toggle('selected', !!date.value);
       for (const field of fields) {
@@ -103,7 +106,7 @@ for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
         url.searchParams.set('page', String(n));
         a.href = url.href;
         a.textContent = text;
-        a.setAttribute('aria-label', '第 ' + n + ' 页');
+        a.setAttribute('aria-label', 'Page ' + n);
         if (n === page) a.setAttribute('aria-current', 'page');
         pages.append(a);
       }
@@ -122,14 +125,14 @@ for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
     tag.value = [...tag.options].find(option => tagKey(option.value) === key)?.value ?? '';
     if (category.selectedIndex === -1) category.value = '';
     form.addEventListener('submit', event => event.preventDefault());
-    form.addEventListener('input', () => filter());
+    const refresh = () => changeResults(document.getElementById('issues')!, () => filter());
+    form.addEventListener('input', refresh);
     form.addEventListener('reset', event => {
       event.preventDefault();
       fields.forEach(field => field.value = '');
-      filter();
+      refresh();
       search.focus();
     });
-    form.hidden = false;
     filter(Number(params.get('page')));
     // 从详情页回到筛选结果时定位到原先打开的条目。
     if (location.hash.startsWith('#issue-')) {
@@ -140,8 +143,11 @@ for (const tag of [...tags].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
 </script>
 
 <style>
-  .lead { color: var(--body); margin: -6px 0 20px; }
-  form { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.15fr; gap: 12px; font-size: 15px; margin-bottom: 24px; }
+  .lead { color: var(--body); margin: -6px 0 20px; overflow-wrap: anywhere; }
+  .lead :global(p + p) { margin-top: .6em; }
+  .lead :global(a) { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+  form { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr 1.12fr; gap: 12px; font-size: 15px; margin-bottom: 24px; }
+  @media (scripting: none) { form { display: none; } }
   input, select, label { min-width: 0; }
   label, select, input[type=date] {
     border: 1px solid var(--rule); border-radius: 9px; background: var(--card);

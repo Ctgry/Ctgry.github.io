@@ -1,0 +1,114 @@
+/* 全页与局部过渡相互隔离。没有原生跨文档支持时浏览器照常打开链接。 */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  :root {
+    --motion-ease: cubic-bezier(.22,.75,.22,1);
+    --page-time: 300ms;
+    --story-time: 325ms;
+    --slide: 24px;
+    --lift: 12px;
+  }
+  @media (max-width: 860px) {
+    :root { --page-time: 235ms; --story-time: 270ms; --slide: 15px; --lift: 8px; }
+  }
+
+  :root[data-route] { background: var(--paper); }
+  [data-route] .topbar { view-transition-name: masthead; }
+  [data-route] #nav-mark { view-transition-name: nav-mark; }
+  /* 整列从正文快照中分离，包含目录、最近文章、分类、标签、年月和网站信息。 */
+  [data-rail=fixed] aside { view-transition-name: sidebar; }
+  [data-rail=out] aside { view-transition-name: sidebar-out; }
+  [data-rail=in] aside { view-transition-name: sidebar-in; }
+  [data-route]::view-transition-old(sidebar),
+  [data-route]::view-transition-new(sidebar) {
+    object-fit: none; object-position: left top; animation-duration: 200ms;
+  }
+  [data-route]::view-transition, [data-results]::view-transition { pointer-events: none; }
+  [data-route]::view-transition-group(*) {
+    animation-duration: var(--page-time); animation-timing-function: var(--motion-ease);
+  }
+  [data-route]::view-transition-group(masthead) { z-index: 4; }
+  [data-route]::view-transition-group(nav-mark) { z-index: 5; }
+  [data-route]::view-transition-old(root) { animation: page-out calc(var(--page-time) * .56) ease both; }
+  [data-route]::view-transition-new(root) {
+    animation: page-in calc(var(--page-time) * .82) var(--motion-ease) calc(var(--page-time) * .18) both;
+  }
+  [data-route=next] { --dx: var(--slide); --lift: 0px; }
+  [data-route=previous] { --dx: calc(-1 * var(--slide)); --lift: 0px; }
+  @keyframes page-out {
+    to { opacity: 0; translate: calc(-1 * var(--dx, 0px)) calc(-.5 * var(--lift)); }
+  }
+  @keyframes page-in {
+    from { opacity: 0; translate: var(--dx, 0px) var(--lift); }
+  }
+
+  /* 标题先离开原位，等它接近落点时再显出日期和正文，避免两行文字交叠。 */
+  :root:is([data-route=open], [data-route=close]) {
+    --lift: 0px;
+    --page-time: var(--story-time);
+    --motion-ease: cubic-bezier(.3,.62,.26,1);
+  }
+  :root:is([data-route=open], [data-route=close])::view-transition-old(root) {
+    animation-duration: calc(var(--story-time) * .45);
+  }
+  :root[data-route=close]::view-transition-new(root),
+  :root[data-route=open]::view-transition-new(root) {
+    animation: page-in calc(var(--story-time) * .47) ease-out calc(var(--story-time) * .53) both;
+  }
+  .story-title {
+    display: block; width: fit-content; max-width: 100%; height: 1lh; overflow: visible;
+    view-transition-name: story-title;
+  }
+  .story-frame { position: fixed; pointer-events: none; view-transition-name: story-frame; }
+  [data-route]::view-transition-group(story-frame) {
+    animation-duration: var(--story-time); z-index: 2;
+  }
+  [data-route]::view-transition-group(story-title) { z-index: 3; }
+  [data-route]::view-transition-image-pair(story-frame) {
+    border-radius: 14px; box-shadow: 0 0 0 1px var(--rule), var(--shadow);
+    animation: outline-story var(--story-time) ease both;
+  }
+  @keyframes outline-story {
+    0%, 100% { opacity: 0; }
+    35% { opacity: .75; }
+  }
+  /* 打开时沿用正文排版，返回时在移动中交接断行，避免落地时文字突然换行。 */
+  [data-route]::view-transition-old(story-title),
+  [data-route]::view-transition-new(story-title) {
+    height: 100%; width: auto; object-position: left top; animation: none;
+  }
+  [data-route=open]::view-transition-old(story-title) { opacity: 0; }
+  [data-route=close]::view-transition-old(story-title),
+  [data-route=close]::view-transition-new(story-title) {
+    animation: change-title calc(var(--story-time) * .18) linear calc(var(--story-time) * .34) both;
+  }
+  [data-route=close]::view-transition-new(story-title) { animation-direction: reverse; }
+  @keyframes change-title { from { opacity: 1; } to { opacity: 0; } }
+  [data-route]::view-transition-old(story-title):only-child {
+    opacity: 1; animation: page-out 125ms ease both;
+  }
+  [data-route]::view-transition-new(story-title):only-child {
+    opacity: 1; animation: page-in 175ms 105ms ease both;
+  }
+
+  /* 只为局部搜索结果分配快照，输入框和导航保持可操作。 */
+  [data-results=issues] #issues .entry:not([hidden]),
+  [data-results=time] :is(#categories, #tags, #summary, .timeline .row:not([hidden])),
+  [data-results=archive-tags] #archive-tags a:not([hidden]) { view-transition-name: match-element; }
+  @supports not (view-transition-name: match-element) {
+    [data-results=issues] #issues,
+    [data-results=time] .archive, [data-results=archive-tags] #archive-tags { view-transition-name: results; }
+  }
+  [data-results]::view-transition-group(*) { animation-duration: 200ms; animation-timing-function: var(--motion-ease); }
+  [data-results]::view-transition-old(root) { animation: none; opacity: 0; }
+  [data-results]::view-transition-new(root) { animation: none; }
+  [data-results]::view-transition-old(*):only-child { animation: vanish 115ms ease-out both; }
+  [data-results]::view-transition-new(*):only-child { animation: appear 180ms var(--motion-ease) both; }
+  @keyframes vanish { to { opacity: 0; translate: 0 -4px; } }
+  @keyframes appear { from { opacity: 0; translate: 0 6px; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

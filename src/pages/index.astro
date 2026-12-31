@@ -5,39 +5,40 @@ import Divider from '../components/Divider.astro';
 import Icon from '../components/Icon.astro';
 import Entry from '../components/Entry.astro';
 import { article, library } from '../lib/library';
+import { site } from '../lib/site';
 
 const { posts, issues } = await library();
-// 首页只有一期内容时，直接提供本期的章节入口。
+// Home只有一期内容时，直接提供本期的章节入口。
 const first = !posts.length && issues.length === 1 ? issues[0] : undefined;
 const topics = first ? (await render(first)).headings.filter(h => h.depth === 3) : [];
 const sections = [
-  { title: '最近随笔', href: '/notes.html', icon: 'note', entries: posts },
-  { title: '科研日报', href: '/daily.html', icon: 'pulse', entries: issues },
+  { title: 'Recent Posts', href: '/notes.html', icon: 'note', entries: posts },
+  { title: 'Research Daily', href: '/daily.html', icon: 'pulse', entries: issues },
 ] as const;
 ---
-<Layout title="个人博客" description="Ctgry 的个人博客，记录脑电与脑机接口领域的论文阅读笔记、编程与日常。" active="首页">
-  <h1 class="sr-only">Ctgry 的个人博客</h1>
+<Layout title="Home" description={'Posts and Research Daily by ' + site.name + '.'} active="Home">
+  <h1 class="sr-only">{site.name}’s Blog</h1>
   {sections.map(({ title, href, icon, entries }) => entries.length > 0 && (
     <section class="block">
       <div class="section-heading">
         <h2><Icon name={icon} size={26}/>{title}</h2>
         <Divider wave={icon === 'pulse'} />
-        <a href={href} aria-label={'查看全部' + title}>查看全部 <Icon name="arrow" size={17}/></a>
+        <a href={href} aria-label={'View All ' + title}>View All <Icon name="arrow" size={17}/></a>
       </div>
       {entries.slice(0, 3).map(entry => <Entry item={article(entry)} />)}
     </section>
   ))}
   {first && topics.length > 0 && (
     <section class="block">
-      <div class="section-heading"><h2><Icon name="book" size={26}/>本期导读</h2><Divider /></div>
-      <div class="card topics">
+      <div class="section-heading"><h2><Icon name="book" size={26}/>In This Issue</h2><Divider /></div>
+      <div class="card topics" lang="zh-CN">
         {topics.map(topic => (
           <a href={article(first).href + '#' + topic.slug}>{topic.text}<Icon name="arrow" size={18}/></a>
         ))}
       </div>
     </section>
   )}
-  {!posts.length && !issues.length && <p class="empty">还没有发布文章。</p>}
+  {!posts.length && !issues.length && <p class="empty">No articles yet.</p>}
 </Layout>
 <style>
   .topics { padding-inline: clamp(16px, 2vw, 26px); }

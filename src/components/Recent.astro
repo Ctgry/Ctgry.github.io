@@ -1,4 +1,5 @@
 ---
+import { formatDate } from '../lib/format';
 import Icon from './Icon.astro';
 import { article, type library } from '../lib/library';
 interface Props { data: Awaited<ReturnType<typeof library>> }
@@ -6,44 +7,99 @@ const { all, posts, issues } = Astro.props.data;
 const lists = [all, posts, issues].map(items => items.slice(0, 5).map(article));
 ---
 <details class="card panel fold" id="recent" open>
-  <summary><h2><Icon name="clock"/>最近文章<Icon name="chevron" size={16}/></h2></summary>
-  <div class="switches" role="group" aria-label="最近文章类型" hidden>
-    {['全部','随笔','日报'].map((label, i) => <button aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
+  <summary><h2><Icon name="clock"/>Recent<Icon name="chevron" size={16}/></h2></summary>
+  <div class="switches" role="group" aria-label="Article type">
+    {['All','Posts','Daily'].map((label, i) => <button aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
   </div>
-  {lists.map((items, i) => (
-    <div class="recent-list" hidden={i !== 0}>
-      {items.map(item => (
-        <a href={item.href}>
-          <span>{i === 0 && <b class:list={['kind', {note: !item.daily}]}>{item.daily ? '日报' : '随笔'}</b>}{item.title}</span>
-          <time datetime={item.date}>{item.date}</time>
-        </a>
-      ))}
-      {!items.length && <p class="empty">暂无文章</p>}
-    </div>
-  ))}
+  <div class="lists">
+    {lists.map((items, i) => (
+      <div class="recent-list" hidden={i !== 0}>
+        {items.map(item => (
+          <a href={item.href}>
+            <span>{i === 0 && <b class:list={['kind', {note: !item.daily}]}>{item.daily ? 'Daily' : 'Post'}</b>}<span lang="zh-CN">{item.title}</span></span>
+            <time datetime={item.date}>{formatDate(item.date)}</time>
+          </a>
+        ))}
+        {!items.length && <p class="empty">No articles yet.</p>}
+      </div>
+    ))}
+  </div>
 </details>
 <script>
+  import { canAnimate, ease } from '../lib/sidebarMotion';
   const switches = document.querySelector<HTMLElement>('#recent .switches');
   if (switches) {
-    switches.hidden = false;
     const buttons = switches.querySelectorAll('button');
-    const lists = document.querySelectorAll<HTMLElement>('.recent-list');
+    const frame = document.querySelector<HTMLElement>('#recent .lists')!;
+    const lists = frame.querySelectorAll<HTMLElement>('.recent-list');
+    let current = 0;
+    function point(link: HTMLElement | null) {
+      frame.classList.toggle('pointing', !!link);
+      if (!link) return;
+      frame.style.setProperty('--y', link.offsetTop + 'px');
+      frame.style.setProperty('--h', link.offsetHeight + 'px');
+    }
+    frame.onpointermove = event => {
+      if (event.pointerType !== 'touch') point((event.target as Element).closest('a'));
+    };
+    frame.onpointerleave = () => point(frame.querySelector('a:focus-visible'));
+    frame.addEventListener('focusin', event => point(event.target as HTMLElement));
+    frame.addEventListener('focusout', () => point(null));
+    let height: Animation | undefined;
     buttons.forEach((button, i) => button.onclick = () => {
+      if (i === current) return;
+      point(null);
+      const last = lists[current];
+      const direction = i > current ? 1 : -1;
+      current = i;
+      const from = frame.getBoundingClientRect().height;
+      height?.cancel();
       buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
-      lists.forEach((list, j) => list.hidden = i !== j);
+      switches.style.setProperty('--index', String(i));
+      lists.forEach((list, j) => {
+        list.getAnimations().forEach(a => a.cancel());
+        list.classList.remove('leaving');
+        list.hidden = list.inert = i !== j;
+      });
+      if (!canAnimate()) return;
+      const to = frame.getBoundingClientRect().height;
+      last.classList.add('leaving');
+      last.hidden = false;
+      const out = last.animate([{opacity: 1}, {opacity: 0, translate: -direction * 8 + 'px'}], 105);
+      out.onfinish = () => {
+        if (!last.classList.contains('leaving') || out.playState !== 'finished') return;
+        last.hidden = true;
+        last.classList.remove('leaving');
+      };
+      lists[i].animate([{opacity: 0, translate: direction * 8 + 'px'}, {opacity: 1, translate: 'none'}],
+        { delay: 75, duration: 175, easing: ease, fill: 'backwards' });
+      height = frame.animate([{height: from + 'px'}, {height: to + 'px'}], {duration: 250, easing: ease});
     });
   }
 </script>
 <style>
-  .switches { display: flex; font-size: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
-  button { flex: 1; padding: 5px; border-bottom: 2px solid transparent; }
-  button[aria-pressed=true] { color: var(--accent); border-color: currentColor; font-weight: 600; }
-  .recent-list { animation: fade-in .2s; }
-  @keyframes fade-in { from { opacity: .4; } }
-  a { display: block; padding: 10px 0; }
+  .switches { position: relative; display: flex; font-size: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
+  .switches::after {
+    content: ""; position: absolute; bottom: 0; left: 0; width: calc(100% / 3); height: 2px;
+    background: var(--accent); transform: translateX(calc(var(--index,0) * 100%));
+    transition: transform .25s cubic-bezier(.22,.75,.22,1);
+  }
+  button { flex: 1; padding: 5px 5px 7px; transition: color .18s; }
+  button[aria-pressed=true] { color: var(--accent); font-weight: 600; }
+  @media (scripting: none) { .switches { display: none; } }
+  .lists { position: relative; overflow: clip; margin-inline: -8px; padding-inline: 8px; }
+  .leaving { position: absolute; inset: 0 8px auto; }
+  .lists::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: var(--h); border-radius: 7px;
+    background: var(--soft); box-shadow: inset 3px 0 var(--wave); transform: translateY(var(--y));
+    opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  .lists.pointing::before { opacity: 1; transition: opacity .15s, transform .18s ease-out, height .18s; }
+  a { position: relative; display: block; padding: 10px 0; outline-offset: -1px; }
+  a:is(:hover,:focus-visible), a:is(:hover,:focus-visible) time { color: var(--accent); }
+  time { transition: color .18s; }
   a + a { border-top: 1px solid var(--rule); }
-  a:last-child { padding-bottom: 0; }
-  span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+  a > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
   b { margin-right: 7px; vertical-align: 1px; }
   time { margin-top: 3px; font-size: 13px; }
 </style>

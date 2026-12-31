@@ -6,6 +6,7 @@ import Entry from '../components/Entry.astro';
 import Icon from '../components/Icon.astro';
 import Divider from '../components/Divider.astro';
 import { article } from '../lib/library';
+import { site } from '../lib/site';
 
 const years = new Map<string, Post[]>();
 for (const post of await publishedPosts()) {
@@ -14,15 +15,15 @@ for (const post of await publishedPosts()) {
   years.get(year)!.push(post);
 }
 ---
-<Layout title="随笔" description="按年份浏览 Ctgry 的随笔。" active="随笔">
-  <div class="section-heading"><h1><Icon name="note" size={26}/>随笔</h1><Divider /></div>
+<Layout title="Posts" description={'Browse ' + site.name + '’s posts by year.'} active="Posts">
+  <div class="section-heading"><h1><Icon name="note" size={26}/>Posts</h1><Divider /></div>
   {[...years].map(([year, posts]) => (
     <section class="block">
-      <h2 class="year">{year} 年</h2>
+      <h2 class="year">{year}</h2>
       {posts.map(post => <Entry item={article(post)} />)}
     </section>
   ))}
   {!years.size && <div class="card panel prose">
-    <p>还没有发布随笔。可以先读读<a href="/daily.html">科研日报</a>。</p>
+    <p>No posts yet. Browse <a href="/daily.html">Research Daily</a>.</p>
   </div>}
 </Layout>

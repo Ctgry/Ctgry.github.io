@@ -1,4 +1,5 @@
 ---
+import { articleCount } from '../lib/format';
 import { filterUrl } from '../lib/library';
 interface Props { tags: string[]; counts: Map<string, number>; compact?: boolean }
 const { tags, counts, compact } = Astro.props;
@@ -11,24 +12,25 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
 <div class:list={['cloud-tools', { compact }]}>
   <slot />
   <button type="button" role="switch" aria-checked="false" aria-controls={id} hidden>
-    词云<span aria-hidden="true"></span>
+    Word Cloud<span aria-hidden="true"></span>
   </button>
 </div>
 <div id={id} class="cloud">
   {(compact ? tags.slice(0, 28) : tags).map((name, i) => {
     const count = counts.get(name)!;
     const w = weight(count);
-    const detail = name + ' · ' + count + ' 篇';
+    const detail = name + ' · ' + articleCount(count);
     return <a href={compact ? filterUrl('tag', name) : '#tags/' + encodeURIComponent(name)}
       data-name={name} data-count={count} title={detail} aria-label={detail}
       class:list={[{ extra: compact && i >= 18 }]}
       style={`--weight:${w.toFixed(4)};--tone:${(w * 100).toFixed(2)}%`}>
-      {name}{!compact && <small>{count}</small>}
+      <span lang="zh-CN">{name}</span>{!compact && <small>{count}</small>}
     </a>;
   })}
 </div>
 <script>
   import { layoutWords, shuffle } from '../lib/wordCloud';
+  import { canAnimate, ease } from '../lib/sidebarMotion';
 
   document.querySelectorAll<HTMLButtonElement>('.cloud-tools button').forEach(button => {
     const cloud = document.getElementById(button.getAttribute('aria-controls')!)!;
@@ -59,10 +61,31 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
       layout();
     }
     button.hidden = false;
+    let moving: Animation[] = [];
     button.onclick = () => {
+      // 读取正在显示的位置，快速来回切换时沿用中途的坐标。
+      const animate = canAnimate();
+      const before = animate ? links.map(link => link.getBoundingClientRect()) : [];
+      const height = cloud.getBoundingClientRect().height;
+      moving.forEach(motion => motion.cancel());
+      moving = [];
       enabled = !enabled;
       update();
       try { localStorage.setItem(key, String(enabled)); } catch {}
+      if (!animate) return;
+      const after = links.map(link => link.getBoundingClientRect());
+      const timing = {duration: 430, easing: ease};
+      moving.push(cloud.animate([{height: height + 'px'}, {height: cloud.offsetHeight + 'px'}], timing));
+      links.forEach((link, i) => {
+        const a = before[i], b = after[i];
+        if (!b.width) return;
+        const dx = a.left + a.width / 2 - b.left - b.width / 2;
+        const dy = a.top + a.height / 2 - b.top - b.height / 2;
+        const start = a.width ? {
+          transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+        } : { opacity: 0, transform: 'scale(.84)' };
+        moving.push(link.animate([start, {transform: 'none', opacity: 1}], timing));
+      });
     };
     update();
 
@@ -79,7 +102,11 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
 </script>
 <style>
   .cloud-tools { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 15px; }
-  .compact { position: absolute; top: 15px; right: 50px; margin: 0; }
+  .compact { position: absolute; top: 15px; right: 46px; margin: 0; }
+  .compact button { font-size: 13px; gap: 6px; white-space: nowrap; }
+  @media (min-width: 861px) {
+    .compact button { font-size: 12px; gap: 5px; }
+  }
   button { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; min-height: 36px; }
   button span { display: block; width: 34px; padding: 3px; border-radius: 20px; background: var(--muted); transition: background-color .18s; }
   button span::before { content: ''; display: block; background: var(--card); width: 14px; height: 14px; border-radius: 50%; transition: transform .18s; }
@@ -90,7 +117,7 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
   .cloud {
     --faint: #eff8f1; --dense: #bce9cc; --low: #316348; --high: #073d28;
     --quiet: #54735f; --strong: #006a3c;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 10px;
   }
   :global([data-theme=dark]) .cloud {
     --faint: #20342a; --dense: #28553e; --low: #afe4c2; --high: #f0fff5;
@@ -101,7 +128,7 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
     overflow-wrap: anywhere; max-width: 100%;
     background: color-mix(in srgb, var(--dense) var(--tone), var(--faint));
     color: color-mix(in srgb, var(--high) var(--tone), var(--low));
-    transition: none;
+    transition: background-color .24s, color .2s, opacity .2s, transform .18s;
   }
   :global(aside) .cloud { gap: 8px; }
   .cloud:not(.words) .extra, .words small { display: none; }
@@ -114,21 +141,25 @@ const id = compact ? 'sidebar-tags' : 'archive-tags';
     display: grid; place-items: center; border-radius: 5px; line-height: 1.3;
     background: transparent; color: color-mix(in srgb, var(--strong) var(--tone), var(--quiet));
     font-size: calc(14px + 14px * var(--weight)); font-weight: calc(450 + 300 * var(--weight));
-    transition: transform .16s, color .16s;
   }
   .words a[aria-current] { color: var(--accent); background: var(--soft); box-shadow: 0 0 0 2px var(--soft); }
   @media (min-width: 661px) {
     #archive-tags.words a { font-size: calc(16px + 18px * var(--weight)); padding: 2px 5px; }
   }
   .words a:is(:hover,:focus-visible) { color: var(--ink); transform: scale(1.045); z-index: 1; }
-  @media (max-width: 1050px) { .compact { top: 12px; right: 42px; } }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .cloud:not(.words) a:hover { transform: translateY(-2px); }
+    .words:has(a:hover) a:not(:hover,:focus-visible,[aria-current]) { opacity: .76; }
+  }
+  @media (max-width: 1430px) { .compact { right: 39px; } }
+  @media (max-width: 1050px) { .compact { top: 12px; } }
   @media (max-width: 520px) {
     .cloud-tools { gap: 8px; font-size: 14px; }
     button { gap: 5px; }
   }
-  @media (max-width: 365px) {
-    .cloud-tools { flex-wrap: wrap; justify-content: space-between; }
-    .cloud-tools :global(label) { flex: 1 0 100%; }
+  @media (max-width: 535px) {
+    .cloud-tools:not(.compact) { flex-wrap: wrap; justify-content: space-between; }
+    .cloud-tools:not(:has(+ .words)) :global(label) { flex: 1 0 100%; }
   }
   @media (scripting: none) { .cloud-tools { display: none; } }
 </style>

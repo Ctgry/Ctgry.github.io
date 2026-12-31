@@ -2,55 +2,60 @@
 import 'katex/dist/katex.min.css';
 import '../styles/blog.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
+import PageMotion from '../components/PageMotion.astro';
 
 import Sidebar from '../components/Sidebar.astro';
 import Search from '../components/Search.astro';
 import Icon from '../components/Icon.astro';
 import { isDemo } from '../lib/preview';
+import { site } from '../lib/site';
 
 interface Props {
   title: string;
   description: string;
-  active: '首页' | '随笔' | '科研日报' | '关于我' | '归档';
+  active: 'Home' | 'Posts' | 'Research Daily' | 'About' | 'Archives';
 }
 const { title, description, active } = Astro.props;
 const links = [
-  { label: '首页', href: '/' },
-  { label: '归档', href: '/archive.html' },
-  { label: '随笔', href: '/notes.html' },
-  { label: '科研日报', href: '/daily.html' },
-  { label: '关于我', href: '/about.html' },
+  { label: 'Home', href: '/' },
+  { label: 'Archives', href: '/archive.html' },
+  { label: 'Posts', href: '/notes.html' },
+  { label: 'Research Daily', href: '/daily.html' },
+  { label: 'About', href: '/about.html' },
 ];
 const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'page';
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="alternate" type="application/rss+xml" title="Ctgry" href="/rss.xml" />
-    <title>{isDemo ? '【样稿】' : ''}{title} · Ctgry</title>
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <title>{isDemo ? '[Preview] ' : ''}{title} · {site.name}</title>
     <script is:inline>
       let theme;
       try { theme = localStorage.getItem('ctgry-theme'); } catch {}
       document.documentElement.dataset.theme = theme === 'dark' || theme === 'light' ? theme :
         (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     </script>
+    <PageMotion />
   </head>
   <body id="top">
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Ctgry 首页">Ctgry<span>.</span></a>
+      <a class="brand" href="/" aria-label={site.name + ' Home'}>{site.name}<span>.</span></a>
       <Search />
-      <nav id="navigation" aria-label="主导航">
-        {links.map(({ label, href }) => (
-          <a href={href} aria-current={active === label ? current : undefined}>{label === '关于我' ? '关于' : label}</a>
+      <nav id="navigation" aria-label="Main navigation">
+        {links.map(({ label, href }, i) => (
+          <a href={href} style={`--order:${i};--reverse:${links.length - 1 - i}`}
+            aria-current={active === label ? current : undefined}>{label}</a>
         ))}
+        <span id="nav-mark" aria-hidden="true"></span>
       </nav>
       <ThemeToggle />
-      <button class="icon-button" id="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="navigation">
-        <Icon name="menu" size={24} /><Icon name="close" size={24} />
+      <button class="icon-button" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="navigation">
+        <span></span><span></span><span></span>
       </button>
     </header>
     <div class="columns">
@@ -60,24 +65,31 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
       </Sidebar>
     </div>
     <footer>
-      <div>© {new Date().getFullYear()} Ctgry</div>
+      <div>© {new Date().getFullYear()} {site.name}</div>
       <div>Built with <a href="https://astro.build/" target="_blank" rel="noopener">Astro</a></div>
     </footer>
-    <a href="#top" id="to-top" class="card float-button" aria-label="回到顶部" hidden><Icon name="up" /></a>
+    <button type="button" id="to-top" class="card float-button" aria-label="Back to top" inert><Icon name="up" /></button>
     <script>
+      import { scrollToPosition } from '../lib/scroll';
+
       const menu = document.getElementById('menu')!;
       const nav = document.getElementById('navigation')!;
+      const narrow = matchMedia('(max-width: 660px)');
       function expand(open: boolean) {
         menu.setAttribute('aria-expanded', String(open));
+        menu.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+        nav.inert = narrow.matches && !open;
         nav.classList.toggle('open', open);
       }
-      menu.onclick = () => {
+      expand(false);
+      narrow.addEventListener('change', () => expand(false));
+      menu.onclick = event => {
         const open = !nav.classList.contains('open');
         expand(open);
-        if (open) nav.querySelector('a')?.focus();
+        if (open && !event.detail) nav.querySelector('a')?.focus({ preventScroll: true });
       };
-      for (const type of ['click', 'focusin']) document.addEventListener(type, event => {
-        if (!(event.target as Element).closest('#navigation, #menu')) expand(false);
+      for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, event => {
+        if (nav.classList.contains('open') && !(event.target as Element).closest('#navigation, #menu')) expand(false);
       });
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && nav.classList.contains('open')) {
@@ -86,32 +98,72 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
         }
       });
       const top = document.getElementById('to-top')!;
+      top.addEventListener('click', () => scrollToPosition(document.body));
       const bar = document.querySelector<HTMLElement>('.topbar')!;
-      let last = scrollY;
+      let last = Math.max(0, scrollY);
+      let travel = 0;
       const update = () => {
-        top.hidden = scrollY < innerHeight * .75;
-        if (scrollY > 100 && Math.abs(scrollY - last) < 10) return;
-        bar.classList.toggle('away', scrollY > 100 && scrollY > last);
-        last = Math.max(0, scrollY);
+        const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+        const delta = y - last;
+        last = y;
+        travel = travel * delta < 0 ? delta : travel + delta;
+        const hideTop = y < innerHeight * .75;
+        if (top.inert !== hideTop) top.inert = hideTop;
+        bar.classList.toggle('scrolled', y > 4);
+        if (y <= 100 || bar.querySelector(':focus-visible, .open')) {
+          travel = 0;
+          bar.classList.remove('away');
+        } else if (travel >= 38 || travel <= -16) {
+          bar.classList.toggle('away', travel > 0);
+        }
       };
       window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
       update();
-
+    </script>
+    <!-- 让当前栏目的下划线在浏览器捕获新页面前就位。 -->
+    <script is:inline id="page-end">
+    {
+      const nav = document.getElementById('navigation');
       const active = nav.querySelector('a[aria-current]');
-      const mark = (link: Element | null) => {
-        if (!(link instanceof HTMLElement) || !link.offsetWidth) return;
-        nav.style.setProperty('--left', link.offsetLeft + link.offsetWidth * .2 + 'px');
-        nav.style.setProperty('--width', link.offsetWidth * .6 + 'px');
+      const line = document.getElementById('nav-mark');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      let motion;
+      let target;
+      const mark = (link, animate = true) => {
+        if (!link || !link.offsetWidth || matchMedia('(max-width: 660px)').matches) return;
+        if (animate && target === link) return;
+        target = link;
+        // 连续经过多个栏目时，从当前画面接着走。
+        const rect = line.getBoundingClientRect();
+        const from = rect.left - nav.getBoundingClientRect().left;
+        const x = link.offsetLeft + link.offsetWidth * .2;
+        const width = link.offsetWidth * .6;
+        motion?.cancel();
+        nav.style.setProperty('--left', x + 'px');
+        nav.style.setProperty('--width', width + 'px');
         nav.classList.add('marked');
+        if (!animate || !rect.width || reduced.matches || !line.animate) return;
+        const distance = x + width / 2 - from - rect.width / 2;
+        const stretch = Math.min(44, Math.abs(distance) * .52);
+        const frame = (left, w) => ({ transform: 'translateX(' + left + 'px) scaleX(' + w / width + ')' });
+        motion = line.animate([
+          frame(from, rect.width),
+          { ...frame((from + x - stretch) / 2, (rect.width + width) / 2 + stretch), offset: .46 },
+          { ...frame(x + Math.sign(distance) * 1.5, width * .95), offset: .86 },
+          frame(x, width)
+        ], { duration: Math.min(350, 275 + Math.abs(distance) * .35), easing: 'cubic-bezier(.32,0,.2,1)' });
       };
       const reset = () => mark(nav.querySelector('a:focus-visible') ?? active);
       nav.querySelectorAll('a').forEach(a => {
-        a.onpointerenter = a.onfocus = () => mark(a);
+        a.onpointerenter = () => mark(a);
+        a.onfocus = () => { if (a.matches(':focus-visible')) mark(a); };
       });
       nav.onpointerleave = reset;
       nav.onfocusout = () => requestAnimationFrame(reset);
-      new ResizeObserver(reset).observe(nav);
-      reset();
+      new ResizeObserver(() => mark(nav.querySelector('a:hover, a:focus-visible') ?? active, false)).observe(nav);
+      mark(active, false);
+    }
     </script>
   </body>
 </html>
