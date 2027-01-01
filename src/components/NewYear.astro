@@ -1,0 +1,40 @@
+---
+import holiday from '../data/new-year.json';
+import '../styles/new-year.css';
+
+const start = Date.parse(`${holiday.year}-01-01T00:00:00+08:00`);
+const end = start + holiday.days * 86400000;
+---
+<!-- 静态页面按北京时间切换，首次绘制前就确定公告和顶栏的布局。 -->
+{holiday.enabled && <script is:inline define:vars={{ start, end }}>
+  let timer;
+  function checkDate() {
+    clearTimeout(timer);
+    const now = Date.now();
+    const root = document.documentElement;
+    const active = now >= start && now < end;
+    if (root.hasAttribute('data-new-year') !== active) {
+      root.toggleAttribute('data-new-year', active);
+      window.dispatchEvent(new Event('new-year-change'));
+    }
+    if (now < end) timer = setTimeout(checkDate, Math.min((active ? end : start) - now, 86400000));
+  }
+  checkDate();
+  window.addEventListener('pageshow', checkDate);
+  document.addEventListener('visibilitychange', checkDate);
+</script>}
+<script>
+  let stop: (() => void) | undefined;
+  const active = () => document.documentElement.hasAttribute('data-new-year');
+  async function syncHoliday() {
+    if (!active()) {
+      stop?.();
+      stop = undefined;
+      return;
+    }
+    const { celebrate } = await import('../lib/fireworks');
+    if (active()) stop ??= celebrate();
+  }
+  window.addEventListener('new-year-change', syncHoliday);
+  syncHoliday();
+</script>

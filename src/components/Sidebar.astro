@@ -2,6 +2,7 @@
 import { monthName } from '../lib/format';
 import { library, filterUrl } from '../lib/library';
 import { site } from '../lib/site';
+import holiday from '../data/new-year.json';
 import { isDemo } from '../lib/preview';
 import Icon from './Icon.astro';
 import GitHub from './GitHub.astro';
@@ -29,6 +30,7 @@ const stats = [
     <a class="author" href="/about.html" aria-label={'About ' + name}>
       <span class="portrait">
         <img src={avatar} width="112" height="112" alt="" />
+        <span class="orbit" aria-hidden="true"></span>
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <path d="M98 50a48 48 0 1 1-96 0a48 48 0 1 1 96 0Z" pathLength="1"/>
         </svg>
@@ -47,12 +49,11 @@ const stats = [
       <a href="/rss.xml" title="Subscribe via RSS" aria-label="Subscribe via RSS"><Icon name="rss" size={24}/></a>
     </div>
   </section>
-  {announcementText.trim() && (
-    <section class="card panel announcement">
-      <h2><Icon name="news" />Announcement{isDemo && <small>Preview</small>}</h2>
-      <div lang="zh-CN"><Announcement /></div>
-    </section>
-  )}
+  <section class="card panel announcement" class:list={{'holiday-only': !announcementText.trim()}}>
+    <h2><Icon name="news" />Announcement{isDemo && <small>Preview</small>}</h2>
+    <div lang="zh-CN"><Announcement /></div>
+    <strong class="greeting">{holiday.greeting}</strong>
+  </section>
   <div class="extras">
     <slot />
     {active !== 'About' && <Recent data={data} />}

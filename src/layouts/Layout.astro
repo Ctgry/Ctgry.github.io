@@ -3,6 +3,8 @@ import 'katex/dist/katex.min.css';
 import '../styles/blog.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import PageMotion from '../components/PageMotion.astro';
+import NewYear from '../components/NewYear.astro';
+import holiday from '../data/new-year.json';
 
 import Sidebar from '../components/Sidebar.astro';
 import Search from '../components/Search.astro';
@@ -39,12 +41,18 @@ const current = /^\/(posts|daily)\//.test(Astro.url.pathname) ? 'location' : 'pa
       document.documentElement.dataset.theme = theme === 'dark' || theme === 'light' ? theme :
         (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     </script>
+    <NewYear />
     <PageMotion />
   </head>
   <body id="top">
     <a class="skip" href="#main">Skip to content</a>
     <header class="topbar">
-      <a class="brand" href="/" aria-label={site.name + ' Home'}>{site.name}<span>.</span></a>
+      <div class="brand">
+        <a href="/" aria-label={site.name + ' Home'}>{site.name}<span>.</span></a>
+        {current === 'location'
+          ? <span id="celebrate">{holiday.year}</span>
+          : <button id="celebrate" type="button" aria-label={`Celebrate ${holiday.year} with fireworks`}>{holiday.year}</button>}
+      </div>
       <Search />
       <nav id="navigation" aria-label="Main navigation">
         {links.map(({ label, href }, i) => (

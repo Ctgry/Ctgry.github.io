@@ -1,0 +1,85 @@
+#celebrate, .greeting, .orbit, :root:not([data-new-year]) .holiday-only { display: none; }
+
+:root[data-new-year]:not([data-theme=dark]) { --paper: #fffcf5; }
+
+[data-new-year] {
+  --ny-accent: #bd3926;
+  --spark: #ed624e;
+  --glint: none;
+}
+[data-new-year][data-theme=dark] {
+  --ny-accent: #ffda8c;
+  --spark: #ffe6a7;
+  --glint: drop-shadow(0 0 2px #ffcc68) drop-shadow(0 0 6px #ffad3166);
+}
+[data-new-year] .brand { display: flex; align-items: center; }
+[data-new-year] .brand a span, [data-new-year] .announcement :is(small, div) { display: none; }
+[data-new-year] #celebrate {
+  display: flex; align-items: flex-start; gap: 2px; height: 40px; padding: 1px 4px;
+  font: 700 16px/1.2 system-ui, sans-serif; color: var(--ny-accent);
+}
+[data-new-year] #celebrate::before,
+[data-new-year] .announcement h2::after, .orbit::after {
+  content: ""; width: 1em; height: 1em; background: var(--spark);
+  clip-path: polygon(50% 0, 58% 31%, 69% 42%, 100% 50%, 69% 58%, 58% 69%, 50% 100%, 42% 69%, 31% 58%, 0 50%, 31% 42%, 42% 31%);
+}
+[data-new-year] #celebrate::before { align-self: center; font-size: 19px; transition: transform .4s; }
+[data-new-year] button#celebrate:is(:hover,:focus-visible)::before { transform: rotate(90deg) scale(1.2); }
+[data-new-year] span#celebrate { letter-spacing: normal; }
+[data-new-year] .announcement h2::after { margin-left: auto; font-size: 16px; }
+[data-new-year] .greeting { display: block; font-size: 19px; }
+
+/* 一半轨道被头像遮挡，前半圈从下方经过。 */
+[data-new-year] .portrait { isolation: isolate; }
+[data-new-year] .portrait img { border-color: var(--ny-accent); }
+[data-new-year] .orbit {
+  display: block; position: absolute; inset: 24% -27%; transform: rotate(-29deg);
+  pointer-events: none; color: var(--ny-accent); border: 1px solid; border-radius: 50%;
+  mask-image: linear-gradient(to top, black 45%, transparent 54%),
+    linear-gradient(to right, black 13%, transparent 14% 86%, black 87%);
+}
+.orbit::after { position: absolute; right: 3%; top: 9%; font-size: 17px; }
+.orbit::before {
+  content: ""; position: absolute; top: 0; left: 0; border-radius: 50%;
+  offset-path: ellipse(50% 50% at center); offset-distance: 43%;
+  width: 5px; height: 5px; background: var(--spark); box-shadow: 0 0 6px var(--ny-accent);
+}
+[data-new-year] .portrait::after {
+  content: "✦"; color: var(--spark); position: absolute; left: -9%; top: -2%;
+  font: 18px/1 system-ui; filter: var(--glint);
+}
+/* 光点在整个视口中漂浮，卡片和正文始终在光点上方。 */
+[data-new-year] body { isolation: isolate; }
+/* 漂浮光点经过分割线时淡出，避免像是信号上的标记。 */
+[data-new-year] .section-heading .divider:has(svg) {
+  background: linear-gradient(transparent, var(--paper) 34% 66%, transparent);
+}
+[data-new-year] .section-heading .divider svg { background: var(--paper); }
+.ny-lights { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; }
+.ny-sky, .ny-clicks { position: fixed; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
+.ny-clicks { z-index: 2; }
+.ny-burst { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .orbit { animation: orbit-turn 10s ease-in-out infinite alternate; }
+  .orbit::before { animation: orbit-glide 8s linear infinite; }
+  [data-new-year] #celebrate::before, [data-new-year] .portrait::after {
+    animation: ny-glow 3.6s ease-in-out infinite alternate;
+  }
+  @keyframes orbit-turn { to { transform: rotate(-15deg); } }
+  @keyframes orbit-glide { to { offset-distance: 143%; } }
+  @keyframes ny-glow { from { opacity: .68; } to { opacity: 1; } }
+}
+@media (max-width: 1050px) {
+  [data-new-year] #celebrate { font-size: 13px; height: 32px; }
+  [data-new-year] #celebrate::before { font-size: 15px; }
+}
+@media (min-width: 861px) and (max-width: 1024px) {
+  [data-new-year] .topbar { gap: clamp(14px, 5vw - 29px, 20px); }
+  [data-new-year] .brand { font-size: 30px; }
+  [data-new-year] .theme-picker::before { left: -7px; }
+}
+@media (min-width: 661px) and (max-width: 760px) {
+  [data-new-year] .brand { font-size: 24px; }
+  [data-new-year] #celebrate { font-size: 11px; gap: 0; padding-inline: 2px; }
+}

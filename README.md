@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 站名、个人简介、头像、联系方式、建站日期 | [site.json](src/data/site.json) | 修改对应字段的值，见下表 |
 | 侧栏公告 | [announcement.md](src/data/announcement.md) | 直接写正文，清空并保存即可隐藏公告卡片 |
+| 元旦限定装饰与祝福 | [new-year.json](src/data/new-year.json) | `year` 指定年份，`days` 指定从北京时间 1 月 1 日起的天数，`greeting` 为临时公告。将 `enabled` 设为 `false` 可关闭 |
 | About 正文 | [about.md](src/data/about.md) | 用空行分段。页面自动添加 About 标题和底部 GitHub 链接 |
 | Research Daily 栏目简介 | [daily-intro.md](src/data/daily-intro.md) | 正文显示在筛选栏上方，也用作页面摘要。清空即可隐藏简介 |
 | 随笔 | [src/content/posts/](src/content/posts/) | 每篇一个 Markdown 文件，参考[写随笔](#写随笔) |
@@ -17,6 +18,8 @@
 | 标签名称、同义词和分组 | [tags.json](src/data/tags.json) | 参考[分类与标签](#分类与标签) |
 
 公告、About 和栏目简介都支持 Markdown，不需要填写文章头部。比如写 `[科研日报](/daily.html)` 就能链接到站内日报列表。隐藏公告或简介时保留空文件，删除文件会导致构建失败。
+
+元旦活动期间只显示临时祝福，原公告文件保持不变。页面根据浏览器时间判断活动是否生效，到期后自动恢复，无需定时发布。浅色模式使用朱红与珊瑚色，深色模式使用暖金色。全站背景光点随鼠标轻移，点击留白可放烟花。文章内页仅响应背景点击，其他页面还可以点击顶栏年份，宽屏时两侧偶尔会自动放烟花。每朵烟花的大小和造型均随机选择。
 
 ### 修改个人资料
 
